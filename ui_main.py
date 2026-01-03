@@ -11,6 +11,8 @@ from service_utils import load_config
 import cv2
 from PIL import Image, ImageTk
 import threading
+import os
+import glob
 
 # Start Variablen
 CANVAS_BG = "#4a4a4a"
@@ -47,6 +49,9 @@ class AppUI:
         self.video_capture = None
         self.video_running = False
         self.canvases = {}  # Speichert Canvas-Referenzen
+        
+        # AI-Modell Auswahl
+        self.var_model_selection = tk.StringVar()
 
         self._build_ui()
         
@@ -117,6 +122,10 @@ class AppUI:
 
             for label, var in entries:
                 self._labeled_entry(lf, label, var)
+            
+            # Spezielle Behandlung für "Hauptparameter": Dropdown für AI-Modelle hinzufügen
+            if title == "Hauptparameter":
+                self._add_model_dropdown(lf)
 
     def _labeled_entry(self, parent, label, var):
         f = ttk.Frame(parent)
@@ -124,6 +133,34 @@ class AppUI:
 
         ttk.Entry(f, width=8, textvariable=var).pack(side="left")
         ttk.Label(f, text=label).pack(side="left", padx=6)
+    
+    def _add_model_dropdown(self, parent):
+        """Fügt ein Dropdown für AI-Modell-Auswahl hinzu."""
+        # Models-Ordner finden
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        models_dir = os.path.join(base_dir, "Models")
+        
+        # Alle .pt Dateien im Models-Ordner finden
+        model_files = []
+        if os.path.exists(models_dir):
+            model_files = [f for f in os.listdir(models_dir) if f.endswith('.pt')]
+            model_files.sort()
+        
+        # Standard-Modell setzen
+        default_model = "FoosTracker_V003_20251118__YOLOv11__AI.pt"
+        if default_model in model_files:
+            self.var_model_selection.set(default_model)
+        elif model_files:
+            self.var_model_selection.set(model_files[0])
+        
+        # Dropdown erstellen
+        f = ttk.Frame(parent)
+        f.pack(fill="x", pady=3)
+        
+        ttk.Label(f, text="AI-Modell:").pack(side="left", padx=6)
+        model_dropdown = ttk.Combobox(f, textvariable=self.var_model_selection, 
+                                       values=model_files, state="readonly", width=40)
+        model_dropdown.pack(side="left", padx=6, fill="x", expand=True)
 
     # -------------------------------------------------
     # Kontrollbilder
@@ -162,6 +199,9 @@ class AppUI:
 
         for title in configs:
             self._canvas_block(canvas_frame, title)
+        
+        # Lade und zeige das Homologation-Bild
+        self._load_homologation_image()
 
     def _canvas_block(self, parent, title):
         wrapper = ttk.Frame(parent)
@@ -180,6 +220,61 @@ class AppUI:
         
         # Canvas-Referenz speichern
         self.canvases[title] = canvas
+    
+    def _load_homologation_image(self):
+        """Lädt und zeigt das Homologation-Bild im entsprechenden Canvas an."""
+        canvas = self.canvases.get("Homologation")
+        if not canvas:
+            return
+        
+        # Pfad zum Bild
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        image_path = os.path.join(base_dir, "Data", "Tisch68zu111.png")
+        
+        if not os.path.exists(image_path):
+            print(f"Warnung: Bild nicht gefunden: {image_path}")
+            return
+        
+        try:
+            # Bild laden
+            img = Image.open(image_path)
+            
+            # Warte kurz, damit Canvas-Größe verfügbar ist
+            self.root.update_idletasks()
+            
+            # Canvas-Größe ermitteln
+            canvas_width = canvas.winfo_width()
+            canvas_height = canvas.winfo_height()
+            
+            # Fallback auf CANVAS_HEIGHT wenn Größe noch nicht verfügbar
+            if canvas_width <= 1:
+                canvas_width = int(CANVAS_HEIGHT * (16/9))  # Standard-Seitenverhältnis
+            if canvas_height <= 1:
+                canvas_height = CANVAS_HEIGHT
+            
+            # Bild an Canvas-Größe anpassen (Seitenverhältnis beibehalten)
+            img_width, img_height = img.size
+            aspect_ratio = img_width / img_height
+            canvas_aspect = canvas_width / canvas_height
+            
+            if aspect_ratio > canvas_aspect:
+                # Bild ist breiter - an Breite anpassen
+                new_width = canvas_width
+                new_height = int(canvas_width / aspect_ratio)
+            else:
+                # Bild ist höher - an Höhe anpassen
+                new_height = canvas_height
+                new_width = int(canvas_height * aspect_ratio)
+            
+            img_resized = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
+            imgtk = ImageTk.PhotoImage(image=img_resized)
+            
+            # Bild im Canvas anzeigen
+            canvas.create_image(canvas_width // 2, canvas_height // 2, anchor="center", image=imgtk)
+            canvas.imgtk = imgtk  # Referenz behalten, damit das Bild nicht gelöscht wird
+            
+        except Exception as e:
+            print(f"Fehler beim Laden des Homologation-Bildes: {e}")
 
     # -------------------------------------------------
     # Log + Status
