@@ -1,6 +1,249 @@
+# service_f1_yolo.py
 # findet objekte
 # filtert redundante objekte
 # wenn vier ecken vorhanden, dann homolografie, sonst frame drop
 # filtert Bälle außerhalb des Spielfeldes
 # Erkennt multiball
 # gibt eine liste mit bällen mit koordinaten x_cm und y_cm weiter
+
+# -------------------
+# Imports
+# -------------------
+import cv2
+import numpy as np
+from ultralytics import YOLO
+import os
+from var_constants import BALL_CLASS_ID, CORNER_CLASS_ID
+
+# -------------------
+# YOLO Worker Klasse
+# -------------------
+class YOLOWorker:
+    def __init__(self, model_path=None):
+        """
+        Initialisiert den YOLO-Worker.
+        
+        Args:
+            model_path: Pfad zum YOLO-Modell (.pt Datei). Wenn None, wird das Standard-Modell verwendet.
+        """
+        self.model = None
+        self.model_path = model_path
+        
+        if model_path and os.path.exists(model_path):
+            self.load_model(model_path)
+    
+    def load_model(self, model_path):
+        """
+        Lädt ein YOLO-Modell.
+        
+        Args:
+            model_path: Pfad zum YOLO-Modell (.pt Datei)
+        """
+        try:
+            self.model = YOLO(model_path)
+            self.model_path = model_path
+            print(f"YOLO-Modell geladen: {model_path}")
+        except Exception as e:
+            print(f"Fehler beim Laden des YOLO-Modells: {e}")
+            self.model = None
+    
+    def cluster_objects(self, detections, image_height, threshold_percent=5.0):
+        """
+        Clustert redundante Objekte, die sich innerhalb eines Schwellenwerts befinden.
+        
+        Args:
+            detections: Liste von Detections (dict mit 'class', 'bbox', 'confidence')
+            image_height: Höhe des Bildes in Pixeln
+            threshold_percent: Schwellenwert in Prozent der Bildhöhe (Standard: 5%)
+        
+        Returns:
+            Liste von geclusterten Detections
+        """
+        if not detections:
+            return []
+        
+        # Schwellenwert in Pixeln berechnen
+        threshold_pixels = (threshold_percent / 100.0) * image_height
+        
+        # Nach Klasse gruppieren
+        balls = [d for d in detections if d['class'] == BALL_CLASS_ID]
+        corners = [d for d in detections if d['class'] == CORNER_CLASS_ID]
+        
+        clustered_balls = self._cluster_by_position(balls, threshold_pixels)
+        clustered_corners = self._cluster_by_position(corners, threshold_pixels)
+        
+        return clustered_balls + clustered_corners
+    
+    def _cluster_by_position(self, detections, threshold):
+        """
+        Clustert Objekte basierend auf ihrer Position.
+        
+        Args:
+            detections: Liste von Detections
+            threshold: Schwellenwert in Pixeln
+        
+        Returns:
+            Liste von geclusterten Detections
+        """
+        if not detections:
+            return []
+        
+        clustered = []
+        used = [False] * len(detections)
+        
+        for i, det1 in enumerate(detections):
+            if used[i]:
+                continue
+            
+            # Zentrum des ersten Objekts
+            x1, y1, x2, y2 = det1['bbox']
+            center1 = ((x1 + x2) / 2, (y1 + y2) / 2)
+            
+            # Cluster sammeln
+            cluster = [det1]
+            used[i] = True
+            
+            for j, det2 in enumerate(detections[i+1:], start=i+1):
+                if used[j]:
+                    continue
+                
+                # Zentrum des zweiten Objekts
+                x1_2, y1_2, x2_2, y2_2 = det2['bbox']
+                center2 = ((x1_2 + x2_2) / 2, (y1_2 + y2_2) / 2)
+                
+                # Euklidische Distanz berechnen
+                distance = np.sqrt((center1[0] - center2[0])**2 + (center1[1] - center2[1])**2)
+                
+                if distance <= threshold:
+                    cluster.append(det2)
+                    used[j] = True
+            
+            # Durchschnittliche Position und höchste Confidence für Cluster
+            if len(cluster) > 1:
+                # Durchschnittliche Bounding Box
+                avg_x1 = np.mean([d['bbox'][0] for d in cluster])
+                avg_y1 = np.mean([d['bbox'][1] for d in cluster])
+                avg_x2 = np.mean([d['bbox'][2] for d in cluster])
+                avg_y2 = np.mean([d['bbox'][3] for d in cluster])
+                max_conf = max([d['confidence'] for d in cluster])
+                
+                clustered.append({
+                    'class': cluster[0]['class'],
+                    'bbox': (avg_x1, avg_y1, avg_x2, avg_y2),
+                    'confidence': max_conf
+                })
+            else:
+                clustered.append(cluster[0])
+        
+        return clustered
+    
+    def process_frame(self, frame):
+        """
+        Verarbeitet einen Frame und gibt die gefundenen Objekte zurück.
+        
+        Args:
+            frame: OpenCV Frame (BGR Format)
+        
+        Returns:
+            dict mit:
+                - 'detections': Liste von Detections (geclustert)
+                - 'annotated_frame': Frame mit eingezeichneten Objekten (BGR Format)
+                - 'balls': Liste von Bällen
+                - 'corners': Liste von Ecken
+        """
+        if self.model is None:
+            return {
+                'detections': [],
+                'annotated_frame': frame.copy(),
+                'balls': [],
+                'corners': []
+            }
+        
+        try:
+            # YOLO Inference
+            results = self.model(frame, verbose=False)
+            
+            # Detections extrahieren
+            detections = []
+            frame_height = frame.shape[0]
+            
+            for result in results:
+                boxes = result.boxes
+                for box in boxes:
+                    # Bounding Box Koordinaten
+                    x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
+                    
+                    # Klasse und Confidence
+                    cls = int(box.cls[0].cpu().numpy())
+                    conf = float(box.conf[0].cpu().numpy())
+                    
+                    detections.append({
+                        'class': cls,
+                        'bbox': (x1, y1, x2, y2),
+                        'confidence': conf
+                    })
+            
+            # Clustering anwenden (5% der Bildhöhe)
+            clustered_detections = self.cluster_objects(detections, frame_height, threshold_percent=5.0)
+            
+            # Nach Klasse trennen
+            balls = [d for d in clustered_detections if d['class'] == BALL_CLASS_ID]
+            corners = [d for d in clustered_detections if d['class'] == CORNER_CLASS_ID]
+            
+            # Frame mit Annotationen erstellen
+            annotated_frame = self._draw_detections(frame.copy(), clustered_detections)
+            
+            return {
+                'detections': clustered_detections,
+                'annotated_frame': annotated_frame,
+                'balls': balls,
+                'corners': corners
+            }
+            
+        except Exception as e:
+            print(f"Fehler bei YOLO-Inference: {e}")
+            return {
+                'detections': [],
+                'annotated_frame': frame.copy(),
+                'balls': [],
+                'corners': []
+            }
+    
+    def _draw_detections(self, frame, detections):
+        """
+        Zeichnet Detections auf einen Frame.
+        
+        Args:
+            frame: OpenCV Frame (BGR Format)
+            detections: Liste von Detections
+        
+        Returns:
+            Frame mit eingezeichneten Detections
+        """
+        for det in detections:
+            x1, y1, x2, y2 = det['bbox']
+            cls = det['class']
+            conf = det['confidence']
+            
+            # Farbe basierend auf Klasse
+            if cls == BALL_CLASS_ID:
+                color = (0, 0, 255)  # Rot für Bälle
+                label = f"Ball {conf:.2f}"
+            elif cls == CORNER_CLASS_ID:
+                color = (0, 255, 0)  # Grün für Ecken
+                label = f"Corner {conf:.2f}"
+            else:
+                color = (255, 255, 0)  # Cyan für andere
+                label = f"Class {cls} {conf:.2f}"
+            
+            # Bounding Box zeichnen
+            cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
+            
+            # Label zeichnen
+            label_size, _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+            cv2.rectangle(frame, (int(x1), int(y1) - label_size[1] - 10),
+                         (int(x1) + label_size[0], int(y1)), color, -1)
+            cv2.putText(frame, label, (int(x1), int(y1) - 5),
+                       cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+        
+        return frame

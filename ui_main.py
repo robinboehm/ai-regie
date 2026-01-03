@@ -8,6 +8,7 @@ from ui_obs import open_obs_settings
 from ui_camera import CameraSetupWindow
 from service_obs_controller import OBSController
 from service_utils import load_config
+from service_f1_yolo import YOLOWorker
 import cv2
 from PIL import Image, ImageTk
 import threading
@@ -52,6 +53,9 @@ class AppUI:
         
         # AI-Modell Auswahl
         self.var_model_selection = tk.StringVar()
+        
+        # YOLO Worker
+        self.yolo_worker = None
 
         self._build_ui()
         
@@ -161,6 +165,11 @@ class AppUI:
         model_dropdown = ttk.Combobox(f, textvariable=self.var_model_selection, 
                                        values=model_files, state="readonly", width=40)
         model_dropdown.pack(side="left", padx=6, fill="x", expand=True)
+        model_dropdown.bind("<<ComboboxSelected>>", lambda e: self._on_model_changed())
+        
+        # Initiales Modell laden
+        if self.var_model_selection.get():
+            self._load_yolo_model()
 
     # -------------------------------------------------
     # Kontrollbilder
@@ -540,6 +549,14 @@ class AppUI:
                 # Im Hauptthread aktualisieren
                 self.root.after(0, lambda img=imgtk: self._draw_frame(canvas, img))
                 
+                # YOLO-Verarbeitung (nur wenn Worker vorhanden)
+                if self.yolo_worker:
+                    yolo_results = self.yolo_worker.process_frame(frame)
+                    annotated_frame = yolo_results['annotated_frame']
+                    
+                    # Kommentiert Canvas aktualisieren
+                    self._update_annotated_canvas(annotated_frame, canvas_width, canvas_height)
+                
                 # FPS begrenzen (ca. 30 FPS)
                 time.sleep(1/30)
                 
@@ -560,6 +577,70 @@ class AppUI:
         canvas.delete("all")
         canvas.create_image(0, 0, anchor="nw", image=imgtk)
         canvas.imgtk = imgtk  # Referenz behalten, damit das Bild nicht gelöscht wird
+    
+    def _update_annotated_canvas(self, annotated_frame, canvas_width, canvas_height):
+        """Aktualisiert das 'Kommentiert' Canvas mit dem annotierten Frame."""
+        canvas = self.canvases.get("Kommentiert")
+        if not canvas:
+            return
+        
+        try:
+            # Frame von BGR zu RGB konvertieren
+            annotated_rgb = cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB)
+            
+            # Frame an Canvas-Größe anpassen
+            frame_height, frame_width = annotated_rgb.shape[:2]
+            aspect_ratio = frame_width / frame_height
+            canvas_aspect = canvas_width / canvas_height
+            
+            if aspect_ratio > canvas_aspect:
+                new_width = canvas_width
+                new_height = int(canvas_width / aspect_ratio)
+            else:
+                new_height = canvas_height
+                new_width = int(canvas_height * aspect_ratio)
+            
+            frame_resized = cv2.resize(annotated_rgb, (new_width, new_height))
+            img = Image.fromarray(frame_resized)
+            imgtk = ImageTk.PhotoImage(image=img)
+            
+            # Im Hauptthread aktualisieren
+            self.root.after(0, lambda img=imgtk: self._draw_annotated_frame(canvas, img))
+        except Exception as e:
+            print(f"Fehler beim Aktualisieren des annotierten Canvas: {e}")
+    
+    def _draw_annotated_frame(self, canvas, imgtk):
+        """Zeichnet einen annotierten Frame im Canvas (muss im Hauptthread aufgerufen werden)."""
+        if not self.video_running:
+            return
+        
+        canvas.delete("all")
+        canvas.create_image(0, 0, anchor="nw", image=imgtk)
+        canvas.imgtk = imgtk  # Referenz behalten
+    
+    def _on_model_changed(self):
+        """Wird aufgerufen, wenn das AI-Modell im Dropdown geändert wird."""
+        self._load_yolo_model()
+    
+    def _load_yolo_model(self):
+        """Lädt das ausgewählte YOLO-Modell."""
+        model_name = self.var_model_selection.get()
+        if not model_name:
+            return
+        
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        model_path = os.path.join(base_dir, "Models", model_name)
+        
+        if os.path.exists(model_path):
+            try:
+                self.yolo_worker = YOLOWorker(model_path)
+                print(f"YOLO-Modell geladen: {model_name}")
+            except Exception as e:
+                print(f"Fehler beim Laden des YOLO-Modells: {e}")
+                self.yolo_worker = None
+        else:
+            print(f"Modell-Datei nicht gefunden: {model_path}")
+            self.yolo_worker = None
 
     # schließen des Programms
     def on_exit(self):
