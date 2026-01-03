@@ -20,30 +20,24 @@ obs:
 obs_mappings:
   faces:
     enabled: true
-    min_time: 2.5
     scene: 004_OBS_Faces_Buffered
   left-3bar:
     enabled: true
-    min_time: 1.0
     scene: 003_OBS-Closeup-Left_Buffered
   main:
     enabled: true
-    min_time: 0.5
     scene: 001_OBS-Main_Virtual_Cam_Live
   main-buffered:
     enabled: true
     scene: 001_OBS-Main_Buffered
   overview:
     enabled: true
-    min_time: 1.0
     scene: 005_OBS_Overview_Buffered
   right-3bar:
     enabled: true
-    min_time: 1.0
     scene: 002_OBS-Closeup-Right_Buffered
   tournament:
     enabled: true
-    min_time: 1.0
     scene: 006_OBS_Turnament_Buffered
 orientation: vertical
 table_type: Leo

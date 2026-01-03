@@ -4,18 +4,22 @@
 # Imports
 # -------------------
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 import importlib.util
 from service_obs_controller import OBSController
 from service_utils import load_config, save_config
+from service_logger import log, LogType
 
-# Import LogType aus var_log-types.py (Dateiname mit Bindestrich)
+# Import LogType aus var_log-types.py (Dateiname mit Bindestrich) - Fallback falls service_logger nicht verfügbar
 import os
-_log_types_path = os.path.join(os.path.dirname(__file__), "var_log-types.py")
-spec = importlib.util.spec_from_file_location("var_log_types", _log_types_path)
-var_log_types = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(var_log_types)
-LogType = var_log_types.LogType
+try:
+    _log_types_path = os.path.join(os.path.dirname(__file__), "var_log-types.py")
+    spec = importlib.util.spec_from_file_location("var_log_types", _log_types_path)
+    var_log_types = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(var_log_types)
+    # LogType wird bereits von service_logger importiert, daher nicht überschreiben
+except:
+    pass
 
 # -------------------
 # Programmstart
@@ -29,7 +33,10 @@ def open_obs_settings(root, app_ui=None):
     win.transient(root)  # Fenster bleibt über dem Hauptfenster
 
     # OBS Controller Instanz (wird bei Verbindung erstellt)
+    # Übernehme bestehende Verbindung aus app_ui, falls vorhanden
     obs_controller = None
+    if app_ui and hasattr(app_ui, 'obs_controller') and app_ui.obs_controller:
+        obs_controller = app_ui.obs_controller
 
     # Config laden
     config = load_config()
@@ -43,8 +50,14 @@ def open_obs_settings(root, app_ui=None):
     connection_frame = ttk.LabelFrame(frm, text="OBS Verbindung", padding=10)
     connection_frame.pack(fill="x", pady=5)
 
-    # Status-Label
-    status_label = ttk.Label(connection_frame, text="Status: Nicht verbunden", foreground="red")
+    # Status-Label - Initialisiere basierend auf bestehender Verbindung
+    if obs_controller and obs_controller.connected:
+        status_text = f"Status: Verbunden ({obs_controller.host}:{obs_controller.port})"
+        status_color = "green"
+    else:
+        status_text = "Status: Nicht verbunden"
+        status_color = "red"
+    status_label = ttk.Label(connection_frame, text=status_text, foreground=status_color)
     status_label.grid(row=0, column=0, columnspan=2, sticky="w", pady=5)
 
     ttk.Label(connection_frame, text="Host:").grid(row=1, column=0, sticky="w", pady=5)
@@ -110,20 +123,18 @@ def open_obs_settings(root, app_ui=None):
         def make_switch_func(area=area_key, get_var=lambda v=var: v.get()):
             def _switch():
                 if not obs_controller or not obs_controller.connected:
-                    messagebox.showwarning("OBS", "Nicht mit OBS verbunden.")
+                    log("Nicht mit OBS verbunden. Bitte zuerst verbinden.", LogType.OBS)
                     return
                 
                 scene_name = get_var()
                 if scene_name:
                     try:
                         obs_controller.set_current_scene(scene_name)
-                        messagebox.showinfo("OBS", f"Szene '{scene_name}' wurde gesetzt.")
-                        if app_ui and hasattr(app_ui, 'add_log'):
-                            app_ui.add_log(f"OBS Szene manuell gesetzt: {scene_name}", LogType.OBS)
+                        log(f"Szene '{scene_name}' wurde gesetzt.", LogType.OBS)
                     except Exception as e:
-                        messagebox.showerror("OBS Fehler", f"Fehler beim Setzen der Szene: {e}")
+                        log(f"Fehler beim Setzen der Szene '{scene_name}': {e}", LogType.OBS)
                 else:
-                    messagebox.showwarning("OBS", "Bitte wählen Sie eine Szene aus.")
+                    log("Bitte wählen Sie eine Szene aus.", LogType.OBS)
             return _switch
 
         ttk.Button(frame_row, text="Szene setzen", command=make_switch_func()).pack(side="left", padx=4)
@@ -137,25 +148,42 @@ def open_obs_settings(root, app_ui=None):
                 cb["values"] = scenes_local
             return scenes_local
         return []
+    
+    # Wenn bereits eine Verbindung besteht, Szenenliste sofort aktualisieren
+    # (nachdem alle UI-Elemente erstellt wurden)
+    def init_existing_connection():
+        """Initialisiert die UI für eine bestehende Verbindung."""
+        if obs_controller and obs_controller.connected:
+            update_scenes_list()
+    
+    # Kurz warten, damit UI fertig ist, dann initialisieren
+    win.after(100, init_existing_connection)
+    
+    # Wenn bereits eine Verbindung besteht, Szenenliste sofort aktualisieren
+    if obs_controller and obs_controller.connected:
+        win.after(100, update_scenes_list)  # Kurz warten, damit UI fertig ist
 
     # --- OBS-Verbindung trennen ---
     def do_disconnect():
         nonlocal obs_controller
-        if obs_controller and obs_controller.connected:
+        # Verwende die Referenz aus app_ui, falls vorhanden
+        controller_to_disconnect = obs_controller
+        if not controller_to_disconnect and app_ui and hasattr(app_ui, 'obs_controller'):
+            controller_to_disconnect = app_ui.obs_controller
+        
+        if controller_to_disconnect and controller_to_disconnect.connected:
             try:
-                obs_controller.disconnect()
+                controller_to_disconnect.disconnect()
                 obs_controller = None
                 status_label.config(text="Status: Getrennt", foreground="red")
                 # Status in app_ui aktualisieren
                 if app_ui and hasattr(app_ui, 'set_obs_controller'):
                     app_ui.set_obs_controller(None)
-                messagebox.showinfo("OBS", "Verbindung zu OBS getrennt.")
-                if app_ui and hasattr(app_ui, 'add_log'):
-                    app_ui.add_log("OBS Verbindung getrennt", LogType.OBS)
+                log("Verbindung zu OBS getrennt.", LogType.OBS)
             except Exception as e:
-                messagebox.showerror("OBS Disconnect Error", f"Fehler beim Trennen: {e}")
+                log(f"Fehler beim Trennen der OBS-Verbindung: {e}", LogType.OBS)
         else:
-            messagebox.showwarning("OBS", "Keine aktive Verbindung.")
+            log("Keine aktive OBS-Verbindung vorhanden.", LogType.OBS)
 
     # --- OBS verbinden ---
     def do_connect():
@@ -165,13 +193,13 @@ def open_obs_settings(root, app_ui=None):
         pw = pw_e.get()
 
         if not host:
-            messagebox.showerror("OBS", "Bitte geben Sie einen Host ein.")
+            log("Bitte geben Sie einen Host ein.", LogType.OBS)
             return
 
         try:
             port = int(port_str)
         except ValueError:
-            messagebox.showerror("OBS", "Bitte geben Sie eine gültige Port-Nummer ein.")
+            log("Bitte geben Sie eine gültige Port-Nummer ein.", LogType.OBS)
             return
 
         # Falls bereits eine Verbindung existiert, trennen
@@ -191,30 +219,24 @@ def open_obs_settings(root, app_ui=None):
             if obs_controller.connected:
                 status_label.config(text=f"Status: Verbunden ({host}:{port})", foreground="green")
                 scenes_list = update_scenes_list()
-                messagebox.showinfo("OBS", f"✅ Erfolgreich mit OBS verbunden.\n{len(scenes_list)} Szenen gefunden.")
                 # OBS-Controller an app_ui übergeben, damit der Status angezeigt wird
                 if app_ui and hasattr(app_ui, 'set_obs_controller'):
                     app_ui.set_obs_controller(obs_controller)
-                if app_ui and hasattr(app_ui, 'add_log'):
-                    app_ui.add_log(f"✅ Erfolgreich mit OBS verbunden ({host}:{port})", LogType.OBS)
+                log(f"✅ Erfolgreich mit OBS verbunden ({host}:{port}). {len(scenes_list)} Szenen gefunden.", LogType.OBS)
             else:
                 status_label.config(text="Status: Verbindung fehlgeschlagen", foreground="red")
-                messagebox.showerror("OBS", "❌ Verbindung zu OBS fehlgeschlagen.\nBitte Host/Port/Passwort prüfen.")
                 obs_controller = None
                 # Status auf nicht verbunden setzen
                 if app_ui and hasattr(app_ui, 'set_obs_controller'):
                     app_ui.set_obs_controller(None)
-                if app_ui and hasattr(app_ui, 'add_log'):
-                    app_ui.add_log(f"❌ OBS Verbindung fehlgeschlagen ({host}:{port})", LogType.OBS)
+                log(f"❌ OBS Verbindung fehlgeschlagen ({host}:{port}). Bitte Host/Port/Passwort prüfen.", LogType.OBS)
         except Exception as e:
             status_label.config(text="Status: Fehler", foreground="red")
-            messagebox.showerror("OBS", f"❌ Fehler bei der Verbindung: {e}")
             obs_controller = None
             # Status auf nicht verbunden setzen
             if app_ui and hasattr(app_ui, 'set_obs_controller'):
                 app_ui.set_obs_controller(None)
-            if app_ui and hasattr(app_ui, 'add_log'):
-                app_ui.add_log(f"❌ OBS Verbindungsfehler: {e}", LogType.OBS)
+            log(f"❌ OBS Verbindungsfehler: {e}", LogType.OBS)
 
     # --- Settings speichern ---
     def do_save():
@@ -225,7 +247,7 @@ def open_obs_settings(root, app_ui=None):
         try:
             obs_cfg["port"] = int(port_e.get().strip())
         except ValueError:
-            messagebox.showerror("OBS", "Ungültige Port-Nummer.")
+            log("Ungültige Port-Nummer beim Speichern der OBS-Settings.", LogType.OBS)
             return
         obs_cfg["password"] = pw_e.get()
 
@@ -240,11 +262,9 @@ def open_obs_settings(root, app_ui=None):
 
         try:
             save_config(config_local)
-            messagebox.showinfo("OBS Settings", "Settings erfolgreich gespeichert.")
-            if app_ui and hasattr(app_ui, 'add_log'):
-                app_ui.add_log("OBS Settings gespeichert", LogType.OBS)
+            log("OBS Settings erfolgreich gespeichert.", LogType.OBS)
         except Exception as e:
-            messagebox.showerror("OBS Settings", f"Fehler beim Speichern: {e}")
+            log(f"Fehler beim Speichern der OBS-Settings: {e}", LogType.OBS)
 
     # --- Mappings aus Config laden ---
     def load_from_config():
@@ -268,11 +288,9 @@ def open_obs_settings(root, app_ui=None):
             pw_e.delete(0, tk.END)
             pw_e.insert(0, obs_cfg.get("password", ""))
             
-            messagebox.showinfo("OBS", "Settings aus Config geladen.")
-            if app_ui and hasattr(app_ui, 'add_log'):
-                app_ui.add_log("OBS Settings aus Config geladen", LogType.OBS)
+            log("OBS Settings aus Config geladen.", LogType.OBS)
         except Exception as e:
-            messagebox.showerror("Config Load Error", f"Fehler beim Laden: {e}")
+            log(f"Fehler beim Laden der OBS-Settings aus Config: {e}", LogType.OBS)
 
     # --- Buttons unten ---
     btn_frame = ttk.Frame(win)
@@ -285,6 +303,8 @@ def open_obs_settings(root, app_ui=None):
     
     def on_close():
         """Beim Schließen des Fensters nur das Fenster schließen, Verbindung bleibt bestehen."""
+        # WICHTIG: obs_controller NICHT auf None setzen, damit die Verbindung bestehen bleibt
+        # Die Referenz in app_ui bleibt erhalten
         win.destroy()
     
     # Handler für das X-Symbol (Fenster schließen)

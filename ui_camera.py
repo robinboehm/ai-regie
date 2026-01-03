@@ -4,7 +4,7 @@
 # Imports
 # -------------------
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 import threading
 import subprocess
 import re
@@ -15,12 +15,20 @@ import os
 import warnings
 import contextlib
 
-# Import LogType aus var_log-types.py
-_log_types_path = os.path.join(os.path.dirname(__file__), "var_log-types.py")
-spec = importlib.util.spec_from_file_location("var_log_types", _log_types_path)
-var_log_types = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(var_log_types)
-LogType = var_log_types.LogType
+# Import Logger und LogType
+try:
+    from service_logger import log, LogType
+except ImportError:
+    # Fallback falls service_logger nicht verfügbar
+    import importlib.util
+    _log_types_path = os.path.join(os.path.dirname(__file__), "var_log-types.py")
+    spec = importlib.util.spec_from_file_location("var_log_types", _log_types_path)
+    var_log_types = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(var_log_types)
+    LogType = var_log_types.LogType
+    # Fallback log-Funktion
+    def log(msg, log_type=LogType.SYSTEM):
+        print(f"[{log_type.value}]: {msg}")
 
 # -------------------
 # Programmstart
@@ -109,10 +117,8 @@ class CameraSetupWindow(tk.Toplevel):
         self.search_devices()
 
     def log(self, msg):
-        try:
-            self.master.add_log(msg, LogType.SYSTEM)
-        except:
-            print(msg)
+        """Loggt eine Nachricht über den globalen Logger."""
+        log(msg, LogType.SYSTEM)
 
     # ------------------------------------------------------------
     # Gerätesuche
@@ -258,13 +264,13 @@ class CameraSetupWindow(tk.Toplevel):
             if dev_name == name:
                 self.log(f"Kamera wird eingebunden: {name}")
                 self.on_camera_selected(src, backend)
-                messagebox.showinfo("OK", f"{name} wurde eingebunden.")
+                # Log-Eintrag wird bereits durch self.log() erstellt
                 return
 
 
     def remove_camera(self):
         self.on_camera_removed()
-        messagebox.showinfo("OK", "Kamera wurde entfernt.")
+        self.log("Kamera wurde entfernt.")
 
 
     # ------------------------------------------------------------

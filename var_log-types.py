@@ -3,14 +3,16 @@
 # -------------------
 # imports
 # -------------------
-from enum import Enum, auto
+from enum import Enum
+
 # -------------------
 # Programmstart
 # -------------------
 class LogType(Enum):
-    BALL = auto()
-    GAME = auto()
-    DIRECTOR = auto()
-    OBS = auto()
-    SYSTEM = auto()
-    DEBUG = auto()
+    SYSTEM = "System"
+    DETEKTION = "Detektion"
+    BEREICH = "Bereich"
+    SPIELSITUATION = "Spielsituation"
+    REGIE = "Regie"
+    OBS = "OBS"
+    DEBUG = "Debug"

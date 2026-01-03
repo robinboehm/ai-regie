@@ -9,6 +9,7 @@ from ui_camera import CameraSetupWindow
 from service_obs_controller import OBSController
 from service_utils import load_config
 from service_f1_yolo import YOLOWorker
+from service_logger import Logger, LogType, set_global_logger
 import cv2
 from PIL import Image, ImageTk
 import threading
@@ -56,11 +57,27 @@ class AppUI:
         
         # YOLO Worker
         self.yolo_worker = None
+        
+        # Logger
+        self.logger = Logger(ui_callback=self._add_log_entry)
+        # Setze globalen Logger, damit alle Module darauf zugreifen können
+        set_global_logger(self.logger)
 
         self._build_ui()
         
+        # Initialer Log-Eintrag
+        self.logger.log("User Interface ist gestartet. Guten Tag, wir können loslegen!", LogType.SYSTEM)
+        
         # Starte periodische Statusprüfung
         self._check_obs_status()
+        
+        # Starte periodische Verbindungsüberwachung
+        self._last_obs_connection_state = False
+        self._monitor_obs_connection()
+        
+        # Starte periodische Verbindungsüberwachung
+        self._last_obs_connection_state = False
+        self._monitor_obs_connection()
 
         self.root.protocol("WM_DELETE_WINDOW", self.on_exit)
 
@@ -87,6 +104,48 @@ class AppUI:
         
         # Nächste Prüfung in 2 Sekunden
         self.root.after(2000, self._check_obs_status)
+    
+    def _monitor_obs_connection(self):
+        """Überwacht die OBS-Verbindung und meldet Abbrüche im Log."""
+        if self.obs_controller:
+            try:
+                # Prüfe, ob die Verbindung noch aktiv ist
+                current_state = self.obs_controller.connected
+                
+                # Status-Anzeige aktualisieren
+                self.update_obs_status(current_state)
+                
+                # Wenn sich der Verbindungsstatus geändert hat
+                if hasattr(self, '_last_obs_connection_state'):
+                    if self._last_obs_connection_state and not current_state:
+                        # Verbindung wurde unterbrochen
+                        from service_logger import log, LogType
+                        log("⚠️ OBS-Websocket-Verbindung wurde unterbrochen.", LogType.OBS)
+                    elif not self._last_obs_connection_state and current_state:
+                        # Verbindung wurde wiederhergestellt
+                        from service_logger import log, LogType
+                        log("✅ OBS-Websocket-Verbindung wurde wiederhergestellt.", LogType.OBS)
+                
+                self._last_obs_connection_state = current_state
+            except Exception as e:
+                # Bei Fehler prüfen, ob Verbindung abgebrochen ist
+                if hasattr(self, '_last_obs_connection_state') and self._last_obs_connection_state:
+                    from service_logger import log, LogType
+                    log(f"⚠️ OBS-Websocket-Verbindung wurde unterbrochen: {e}", LogType.OBS)
+                    self._last_obs_connection_state = False
+                # Status auf nicht verbunden setzen
+                self.update_obs_status(False)
+        else:
+            # Kein Controller vorhanden
+            if hasattr(self, '_last_obs_connection_state') and self._last_obs_connection_state:
+                from service_logger import log, LogType
+                log("⚠️ OBS-Websocket-Verbindung wurde getrennt.", LogType.OBS)
+                self._last_obs_connection_state = False
+            # Status auf nicht verbunden setzen
+            self.update_obs_status(False)
+        
+        # Prüfe alle 3 Sekunden erneut
+        self.root.after(3000, self._monitor_obs_connection)
 
     # -------------------------------------------------
     def _build_ui(self):
@@ -303,24 +362,35 @@ class AppUI:
         filter_bar.pack(anchor="w", pady=(0, 5))
 
         self.log_system_toggle = tk.BooleanVar(value=True)
-        self.log_detektionxycm_toggle = tk.BooleanVar(value=True)
-        self.log_ballonrod_toggle = tk.BooleanVar(value=True)
-        self.log_entscheidung_toggle = tk.BooleanVar(value=True)
+        self.log_detektion_toggle = tk.BooleanVar(value=True)
+        self.log_bereich_toggle = tk.BooleanVar(value=True)
+        self.log_spielsituation_toggle = tk.BooleanVar(value=True)
         self.log_regie_toggle = tk.BooleanVar(value=True)
         self.log_obs_toggle = tk.BooleanVar(value=True)
         self.log_debug_toggle = tk.BooleanVar(value=True)
 
         log_definitions = [
-            ("SYSTEM", self.log_system_toggle),
-            ("DETEKTION", self.log_detektionxycm_toggle),
-            ("BALL", self.log_ballonrod_toggle),
-            ("ENTSCHEIDUNG", self.log_entscheidung_toggle),
-            ("REGIE", self.log_regie_toggle),
-            ("OBS", self.log_obs_toggle),
-            ("DEBUG", self.log_debug_toggle),
+            ("System", self.log_system_toggle, LogType.SYSTEM),
+            ("Detektion", self.log_detektion_toggle, LogType.DETEKTION),
+            ("Bereich", self.log_bereich_toggle, LogType.BEREICH),
+            ("Spielsituation", self.log_spielsituation_toggle, LogType.SPIELSITUATION),
+            ("Regie", self.log_regie_toggle, LogType.REGIE),
+            ("OBS", self.log_obs_toggle, LogType.OBS),
+            ("Debug", self.log_debug_toggle, LogType.DEBUG),
         ]
+        
+        # Mapping für schnellen Zugriff
+        self.log_type_toggles = {
+            LogType.SYSTEM: self.log_system_toggle,
+            LogType.DETEKTION: self.log_detektion_toggle,
+            LogType.BEREICH: self.log_bereich_toggle,
+            LogType.SPIELSITUATION: self.log_spielsituation_toggle,
+            LogType.REGIE: self.log_regie_toggle,
+            LogType.OBS: self.log_obs_toggle,
+            LogType.DEBUG: self.log_debug_toggle,
+        }
 
-        for text, var in log_definitions:
+        for text, var, log_type in log_definitions:
             ttk.Checkbutton(
                 filter_bar,
                 text=text,
@@ -349,6 +419,35 @@ class AppUI:
         
         # Setze initiale Farbe für OBS-Status auf rot (nicht verbunden)
         self.update_obs_status(False)
+    
+    def _add_log_entry(self, log_entry: str, log_type: LogType):
+        """
+        Fügt einen Log-Eintrag zum Log-Textfeld hinzu, wenn der entsprechende Filter aktiviert ist.
+        
+        Args:
+            log_entry: Der formatierte Log-Eintrag
+            log_type: Der Typ des Log-Eintrags
+        """
+        # Prüfe, ob der Filter für diesen Log-Typ aktiviert ist
+        toggle = self.log_type_toggles.get(log_type)
+        if toggle and toggle.get():
+            # Textfeld aktivieren, Eintrag hinzufügen, wieder deaktivieren
+            self.log_text.config(state="normal")
+            self.log_text.insert("end", log_entry + "\n")
+            self.log_text.see("end")  # Automatisch scrollen
+            self.log_text.config(state="disabled")
+    
+    def add_log(self, message: str, log_type: LogType = LogType.SYSTEM):
+        """
+        Öffentliche Methode zum Hinzufügen von Log-Einträgen.
+        Wird von anderen Modulen verwendet.
+        
+        Args:
+            message: Die Log-Nachricht
+            log_type: Der Typ des Log-Eintrags
+        """
+        if self.logger:
+            self.logger.log(message, log_type)
 
     def _status_light(self, parent, text):
         f = ttk.Frame(parent)
