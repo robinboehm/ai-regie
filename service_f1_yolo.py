@@ -13,7 +13,8 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 import os
-from var_constants import BALL_CLASS_ID, CORNER_CLASS_ID
+from var_constants import BALL_CLASS_ID, CORNER_CLASS_ID, TABLE_WIDTH, TABLE_LENGTH
+from service_utils import order_corners_for_homography, get_ball_position
 
 # -------------------
 # YOLO Worker Klasse
@@ -137,26 +138,30 @@ class YOLOWorker:
         
         return clustered
     
-    def process_frame(self, frame):
+    def process_frame(self, frame, y_offset=0.0):
         """
         Verarbeitet einen Frame und gibt die gefundenen Objekte zurück.
+        Führt Homologation durch, wenn 4 Ecken vorhanden sind.
         
         Args:
             frame: OpenCV Frame (BGR Format)
+            y_offset: Y-Versatz für Homologation in cm (Standard: 0.0)
         
         Returns:
             dict mit:
                 - 'detections': Liste von Detections (geclustert)
                 - 'annotated_frame': Frame mit eingezeichneten Objekten (BGR Format)
-                - 'balls': Liste von Bällen
-                - 'corners': Liste von Ecken
+                - 'balls': Liste von Bällen (mit Pixel-Koordinaten)
+                - 'corners': Liste von Ecken (mit Pixel-Koordinaten)
+                - 'ball_positions_cm': Liste von Ballpositionen in cm [(x_cm, y_cm), ...] (nur wenn Homologation möglich)
         """
         if self.model is None:
             return {
                 'detections': [],
                 'annotated_frame': frame.copy(),
                 'balls': [],
-                'corners': []
+                'corners': [],
+                'ball_positions_cm': []
             }
         
         try:
@@ -166,6 +171,7 @@ class YOLOWorker:
             # Detections extrahieren
             detections = []
             frame_height = frame.shape[0]
+            frame_width = frame.shape[1]
             
             for result in results:
                 boxes = result.boxes
@@ -190,6 +196,65 @@ class YOLOWorker:
             balls = [d for d in clustered_detections if d['class'] == BALL_CLASS_ID]
             corners = [d for d in clustered_detections if d['class'] == CORNER_CLASS_ID]
             
+            # Homologation durchführen, wenn 4 Ecken vorhanden sind
+            ball_positions_cm = []
+            
+            if len(corners) >= 4:
+                try:
+                    # Ecken-Mittelpunkte extrahieren
+                    corner_centers = []
+                    for corner in corners[:4]:
+                        x1, y1, x2, y2 = corner['bbox']
+                        center_x = (x1 + x2) / 2
+                        center_y = (y1 + y2) / 2
+                        corner_centers.append([center_x, center_y])
+                    
+                    # Ecken ordnen
+                    ordered_corners = order_corners_for_homography(corner_centers)
+                    
+                    # Für jeden Ball die Position transformieren
+                    for ball in balls:
+                        x1, y1, x2, y2 = ball['bbox']
+                        ball_center_x = (x1 + x2) / 2
+                        ball_center_y = (y1 + y2) / 2
+                        
+                        try:
+                            # Transformiere zu realen Koordinaten (cm)
+                            x_cm, y_cm = get_ball_position(
+                                ordered_corners,
+                                [ball_center_x, ball_center_y],
+                                y_offset=y_offset
+                            )
+                            
+                            # Prüfe, ob Ball innerhalb des Spielfelds ist
+                            if 0 <= x_cm <= TABLE_WIDTH and 0 <= y_cm <= TABLE_LENGTH:
+                                ball_positions_cm.append((x_cm, y_cm))
+                        except Exception as e:
+                            # Bei Fehler bei der Transformation, Ball überspringen
+                            continue
+                            
+                except Exception as e:
+                    # Falls Homographie fehlschlägt, keine Ballpositionen in cm
+                    pass
+            
+            # Falls keine Homographie möglich, verwende einfache Skalierung als Fallback
+            if not ball_positions_cm and balls:
+                for ball in balls:
+                    x1, y1, x2, y2 = ball['bbox']
+                    ball_center_x = (x1 + x2) / 2
+                    ball_center_y = (y1 + y2) / 2
+                    
+                    # Einfache Skalierung (nicht korrekt, aber besser als nichts)
+                    # Annahme: Frame zeigt das gesamte Spielfeld
+                    x_normalized = ball_center_x / frame_width
+                    y_normalized = ball_center_y / frame_height
+                    
+                    x_cm = x_normalized * TABLE_WIDTH
+                    y_cm = y_normalized * TABLE_LENGTH
+                    
+                    if 0 <= x_cm <= TABLE_WIDTH and 0 <= y_cm <= TABLE_LENGTH:
+                        ball_positions_cm.append((x_cm, y_cm))
+            
             # Frame mit Annotationen erstellen
             annotated_frame = self._draw_detections(frame.copy(), clustered_detections)
             
@@ -197,7 +262,8 @@ class YOLOWorker:
                 'detections': clustered_detections,
                 'annotated_frame': annotated_frame,
                 'balls': balls,
-                'corners': corners
+                'corners': corners,
+                'ball_positions_cm': ball_positions_cm
             }
             
         except Exception as e:
@@ -206,7 +272,8 @@ class YOLOWorker:
                 'detections': [],
                 'annotated_frame': frame.copy(),
                 'balls': [],
-                'corners': []
+                'corners': [],
+                'ball_positions_cm': []
             }
     
     def _draw_detections(self, frame, detections):

@@ -31,7 +31,7 @@ class AppUI:
         # Default-Werte (aus Mockup)
         # -------------------------
         self.var_obs_delay = tk.DoubleVar(value=5.0)
-        self.var_y_offset_homologation = tk.DoubleVar(value=0.9)
+        self.var_y_offset_homologation = tk.DoubleVar(value=10.0)
 
         self.var_ball_lost_bounce = tk.DoubleVar(value=1.0)
 
@@ -337,8 +337,8 @@ class AppUI:
             img_resized = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
             imgtk = ImageTk.PhotoImage(image=img_resized)
             
-            # Bild im Canvas anzeigen
-            canvas.create_image(canvas_width // 2, canvas_height // 2, anchor="center", image=imgtk)
+            # Bild im Canvas anzeigen (mit Tag, damit es nicht gelöscht wird)
+            canvas.create_image(canvas_width // 2, canvas_height // 2, anchor="center", image=imgtk, tags="background")
             canvas.imgtk = imgtk  # Referenz behalten, damit das Bild nicht gelöscht wird
             
         except Exception as e:
@@ -650,11 +650,18 @@ class AppUI:
                 
                 # YOLO-Verarbeitung (nur wenn Worker vorhanden)
                 if self.yolo_worker:
-                    yolo_results = self.yolo_worker.process_frame(frame)
+                    # Y-Versatz aus Hauptparameter-Bereich holen
+                    y_offset = self.var_y_offset_homologation.get()
+                    
+                    yolo_results = self.yolo_worker.process_frame(frame, y_offset=y_offset)
                     annotated_frame = yolo_results['annotated_frame']
+                    ball_positions_cm = yolo_results.get('ball_positions_cm', [])
                     
                     # Kommentiert Canvas aktualisieren
                     self._update_annotated_canvas(annotated_frame, canvas_width, canvas_height)
+                    
+                    # Homologation Canvas mit Bällen aktualisieren
+                    self._update_homologation_canvas(ball_positions_cm)
                 
                 # FPS begrenzen (ca. 30 FPS)
                 time.sleep(1/30)
@@ -716,6 +723,108 @@ class AppUI:
         canvas.delete("all")
         canvas.create_image(0, 0, anchor="nw", image=imgtk)
         canvas.imgtk = imgtk  # Referenz behalten
+    
+    def _update_homologation_canvas(self, ball_positions_cm):
+        """
+        Aktualisiert das 'Homologation' Canvas mit den erkannten Bällen.
+        
+        Args:
+            ball_positions_cm: Liste von Ballpositionen in cm [(x_cm, y_cm), ...]
+        """
+        canvas = self.canvases.get("Homologation")
+        if not canvas:
+            return
+        
+        try:
+            # Canvas-Größe ermitteln
+            self.root.update_idletasks()
+            canvas_width = canvas.winfo_width()
+            canvas_height = canvas.winfo_height()
+            
+            if canvas_width <= 1 or canvas_height <= 1:
+                return
+            
+            # Bälle auf Canvas zeichnen
+            # Canvas-Größe für das Homologation-Bild ermitteln
+            # Das Bild wird zentriert angezeigt, daher müssen wir die Bild-Größe kennen
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            image_path = os.path.join(base_dir, "Data", "Tisch68zu111.png")
+            
+            if os.path.exists(image_path):
+                img = Image.open(image_path)
+                img_width, img_height = img.size
+                aspect_ratio = img_width / img_height
+                canvas_aspect = canvas_width / canvas_height
+                
+                if aspect_ratio > canvas_aspect:
+                    # Bild ist breiter - an Breite angepasst
+                    img_display_width = canvas_width
+                    img_display_height = int(canvas_width / aspect_ratio)
+                else:
+                    # Bild ist höher - an Höhe angepasst
+                    img_display_height = canvas_height
+                    img_display_width = int(canvas_height * aspect_ratio)
+                
+                # Bild-Offset (Zentrierung)
+                img_offset_x = (canvas_width - img_display_width) // 2
+                img_offset_y = (canvas_height - img_display_height) // 2
+                
+                # Bälle zeichnen
+                from var_constants import TABLE_WIDTH, TABLE_LENGTH
+                self.root.after(0, lambda: self._draw_balls_on_homologation(
+                    canvas, ball_positions_cm, img_display_width, img_display_height,
+                    img_offset_x, img_offset_y, TABLE_WIDTH, TABLE_LENGTH
+                ))
+                
+        except Exception as e:
+            print(f"Fehler beim Aktualisieren des Homologation-Canvas: {e}")
+    
+    def _draw_balls_on_homologation(self, canvas, ball_positions, img_width, img_height, 
+                                    offset_x, offset_y, table_width, table_length):
+        """
+        Zeichnet Bälle als weiße Kreise auf dem Homologation-Canvas.
+        
+        Args:
+            canvas: Das Homologation-Canvas
+            ball_positions: Liste von (x_cm, y_cm) Tupeln
+            img_width, img_height: Angezeigte Bildgröße im Canvas
+            offset_x, offset_y: Offset für zentriertes Bild
+            table_width, table_length: Spielfeld-Dimensionen in cm
+        """
+        if not self.video_running:
+            return
+        
+        # Lösche nur die Bälle (nicht das Hintergrundbild)
+        # Wir speichern das Bild mit einem Tag, um es nicht zu löschen
+        canvas.delete("ball")
+        
+        # Skalierungsfaktoren: von cm zu Pixel
+        scale_x = img_width / table_width
+        scale_y = img_height / table_length
+        
+        # Radius des Balls in Pixel (z.B. 5 Pixel)
+        ball_radius = 5
+        
+        # Zeichne jeden Ball als weißen Kreis
+        for x_cm, y_cm in ball_positions:
+            # Transformiere von cm zu Pixel-Koordinaten im angezeigten Bild
+            x_pixel = x_cm * scale_x
+            y_pixel = y_cm * scale_y
+            
+            # Addiere Offset für zentriertes Bild
+            canvas_x = offset_x + x_pixel
+            canvas_y = offset_y + y_pixel
+            
+            # Zeichne weißen Kreis
+            canvas.create_oval(
+                canvas_x - ball_radius,
+                canvas_y - ball_radius,
+                canvas_x + ball_radius,
+                canvas_y + ball_radius,
+                fill="white",
+                outline="white",
+                tags="ball"
+            )
     
     def _on_model_changed(self):
         """Wird aufgerufen, wenn das AI-Modell im Dropdown geändert wird."""
