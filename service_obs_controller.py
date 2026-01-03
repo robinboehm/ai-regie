@@ -1,0 +1,131 @@
+# service_obs_controller.py:
+
+# -------------------
+# Imports
+# -------------------
+from obswebsocket import obsws, requests
+
+# -------------------
+# Programmstart
+# -------------------
+class OBSController:
+    """Einfache Hülle um obs-websocket-py. Methoden sind robust gegen nicht verbundenes OBS."""
+    def __init__(self, host="localhost", port=4455, password="", logger=None):
+        self.host = host
+        self.port = int(port)
+        self.password = password
+        self.ws = None
+        self.connected = False
+        self.connect()
+        self.logger = logger
+
+
+
+    def connect(self):
+        if obsws is None:
+            # print("OBS WebSocket lib nicht verfügbar (obs-websocket-py fehlt).")
+            self.connected = False
+            return
+
+        try:
+            # Verbindung aufbauen
+            self.ws = obsws(self.host, self.port, self.password)
+            self.ws.connect()
+
+            # Verbindung testen (fordert OBS-Version an)
+            try:
+                version_info = self.ws.call(requests.GetVersion())
+                if version_info.status:
+                    self.connected = True
+                    # print(f"✅ Erfolgreich mit OBS verbunden ({self.host}:{self.port})")
+                    # print(f"OBS Version: {version_info.getObsVersion()}")
+                else:
+                    # print("⚠️ Keine gültige Antwort von OBS erhalten – Verbindung unsicher.")
+                    self.connected = False
+                    self.ws = None
+            except Exception as e:
+                # print(f"❌ OBS meldet Verbindungsfehler: {e}")
+                self.connected = False
+                self.ws = None
+
+        except Exception as e:
+            # print(f"❌ OBS-Verbindung fehlgeschlagen: {e}")
+            self.ws = None
+            self.connected = False
+
+    def get_scenes(self):
+        try:
+            scenes = self.ws.call(requests.GetSceneList()).getScenes()
+            scene_names = [scene["sceneName"] for scene in scenes]
+            # print("OBS Szenen:", scene_names)
+            return scene_names
+        except Exception as e:
+            # print(f"❌ Szenenliste konnte nicht geladen werden: {e}")
+            return []
+
+    def disconnect(self):
+        try:
+            if self.ws and self.connected:
+                self.ws.disconnect()
+        except Exception:
+            pass
+        self.ws = None
+        self.connected = False
+
+    def get_scene_list(self):
+        """Return list of scene names (or empty list)."""
+        if not self.connected:
+            return []
+        try:
+            scenes = self.ws.call(requests.GetSceneList()).getScenes()
+            return [s["sceneName"] for s in scenes]
+        except Exception as e:
+            # print(f"GetSceneList error: {e}")
+            return []
+
+    def set_current_scene(self, scene_name):
+        """Schaltet in OBS auf die angegebene Szene um."""
+        if not self.connected:
+            raise RuntimeError("Nicht mit OBS verbunden.")
+        try:
+            self.ws.call(requests.SetCurrentProgramScene(sceneName=scene_name))
+        except Exception as e:
+            raise RuntimeError(f"Szenenwechsel fehlgeschlagen: {e}")
+
+    def get_current_scene(self):
+        """
+        Gibt den Namen der aktuell aktiven Program-Szene zurück.
+        OBS Websocket 5.x: request = GetCurrentProgramScene
+        """
+        try:
+            resp = self.ws.call(requests.GetCurrentProgramScene())
+            if resp and hasattr(resp, "sceneName"):
+                return resp.sceneName
+            return None
+        except Exception as e:
+            # print("OBS get_current_scene error:", e)
+            return None
+
+    def set_scene(self, scene_name: str):
+        """Setzt eine Szene in OBS."""
+        try:
+            if not self.connected:
+                # print("OBS ist nicht verbunden.")
+                return False
+
+            # Prüfen, ob Szene existiert
+            scenes = [s["sceneName"] for s in self.ws.call(requests.GetSceneList()).getScenes()]
+            if scene_name not in scenes:
+                # print(f"Szenename '{scene_name}' nicht gefunden in OBS: {scenes}")
+                return False
+
+            # Szene setzen
+            self.ws.call(requests.SetCurrentProgramScene(sceneName=scene_name))
+            # print(f"✅ OBS Szene gesetzt: {scene_name}")
+            return True
+
+        except Exception as e:
+            # print(f"❌ Fehler beim Setzen der Szene: {e}")
+            return False
+# service_obs_controller.py ENDE
+

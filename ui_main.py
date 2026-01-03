@@ -1,0 +1,482 @@
+# ui_main.py
+
+# imports
+import tkinter as tk
+from tkinter import ttk
+from tkinter.scrolledtext import ScrolledText
+from ui_obs import open_obs_settings
+from ui_camera import CameraSetupWindow
+from service_obs_controller import OBSController
+from service_utils import load_config
+import cv2
+from PIL import Image, ImageTk
+import threading
+
+# Start Variablen
+CANVAS_BG = "#4a4a4a"
+CANVAS_HEIGHT = 374  # 312 * 1.2 = 374.4 ≈ 374 (weitere 20% höher)
+
+# Start Programm
+class AppUI:
+    def __init__(self):
+        self.root = tk.Tk()
+        self.root.title("OBS Game Director")
+        self.root.state("zoomed")
+
+        # -------------------------
+        # Default-Werte (aus Mockup)
+        # -------------------------
+        self.var_obs_delay = tk.DoubleVar(value=5.0)
+        self.var_y_offset_homologation = tk.DoubleVar(value=0.9)
+
+        self.var_ball_lost_bounce = tk.DoubleVar(value=1.0)
+
+        self.var_goal_wait = tk.DoubleVar(value=3.5)
+        self.var_timeout_wait = tk.DoubleVar(value=20.0)
+        self.var_game_end_wait = tk.DoubleVar(value=120.0)
+
+        self.var_recab_time = tk.DoubleVar(value=2.0)
+
+        # OBS Controller Referenz (wird später gesetzt)
+        self.obs_controller = None
+        
+        # Status-Licht Referenzen
+        self.status_lights = {}
+        
+        # Video-Capture für Original Input
+        self.video_capture = None
+        self.video_running = False
+        self.canvases = {}  # Speichert Canvas-Referenzen
+
+        self._build_ui()
+        
+        # Starte periodische Statusprüfung
+        self._check_obs_status()
+
+        self.root.protocol("WM_DELETE_WINDOW", self.on_exit)
+
+    def run(self):
+        self.root.mainloop()
+    
+    def _check_obs_status(self):
+        """Prüft periodisch den OBS-Verbindungsstatus und aktualisiert die Anzeige."""
+        if self.obs_controller:
+            # Prüfe, ob die Verbindung noch aktiv ist
+            try:
+                # Versuche eine einfache Anfrage, um zu prüfen, ob die Verbindung noch besteht
+                if hasattr(self.obs_controller, 'ws') and self.obs_controller.ws:
+                    # Prüfe den aktuellen Status
+                    is_connected = self.obs_controller.connected
+                    self.update_obs_status(is_connected)
+                else:
+                    self.update_obs_status(False)
+            except:
+                # Bei Fehler als nicht verbunden markieren
+                self.update_obs_status(False)
+        else:
+            self.update_obs_status(False)
+        
+        # Nächste Prüfung in 2 Sekunden
+        self.root.after(2000, self._check_obs_status)
+
+    # -------------------------------------------------
+    def _build_ui(self):
+        self._build_settings()
+        self._build_control_images()
+        self._build_log_and_status()
+        self._build_footer()
+
+    # -------------------------------------------------
+    # Einstellungen
+    # -------------------------------------------------
+    def _build_settings(self):
+        frame = ttk.LabelFrame(self.root, text="Einstellungen", padding=10)
+        frame.pack(fill="x", padx=10, pady=5)
+
+        sections = {
+            "Hauptparameter": [
+                ("Main OBS Buffer / Delay [s]", self.var_obs_delay),
+                ("Y-Versatz Homolographie [cm]", self.var_y_offset_homologation)
+            ],
+            "Tweaks": [
+                ("Bounce Zeit Ball Lost [s]", self.var_ball_lost_bounce)
+            ],
+            "Entscheidungen": [
+                ("Wartedauer Tor [s]", self.var_goal_wait),
+                ("Wartezeit Timeout [s]", self.var_timeout_wait),
+                ("Wartezeit Game End [s]", self.var_game_end_wait)
+            ],
+            "Regie": [
+                ("Recab-time [s]", self.var_recab_time)
+            ]
+        }
+
+        for title, entries in sections.items():
+            lf = ttk.LabelFrame(frame, text=title, padding=8)
+            lf.pack(side="left", fill="y", padx=8)
+
+            for label, var in entries:
+                self._labeled_entry(lf, label, var)
+
+    def _labeled_entry(self, parent, label, var):
+        f = ttk.Frame(parent)
+        f.pack(fill="x", pady=3)
+
+        ttk.Entry(f, width=8, textvariable=var).pack(side="left")
+        ttk.Label(f, text=label).pack(side="left", padx=6)
+
+    # -------------------------------------------------
+    # Kontrollbilder
+    # -------------------------------------------------
+    def _build_control_images(self):
+        frame = ttk.LabelFrame(self.root, text="Kontrollbilder", padding=10)
+        frame.pack(fill="x", padx=10, pady=5)
+
+        toolbar = ttk.Frame(frame)
+        toolbar.pack(anchor="w", pady=5)
+
+        self.anzeigen_in_ui_toggle = tk.BooleanVar(value=True)
+        self.hauptfunktion_toggle = tk.BooleanVar(value=True)
+
+        ttk.Checkbutton(
+            toolbar,
+            text="Show / hide Canvas",
+            variable=self.anzeigen_in_ui_toggle
+        ).pack(side="left", padx=5)
+
+        ttk.Checkbutton(
+            toolbar,
+            text="Aktiviere / Deaktiviere AI-Regie",
+            variable=self.hauptfunktion_toggle
+        ).pack(side="left", padx=5)
+
+        canvas_frame = ttk.Frame(frame)
+        canvas_frame.pack(fill="x")
+
+        configs = [
+            "Original Input",
+            "Kommentiert",
+            "Homologation",
+            "OBS Output",
+        ]
+
+        for title in configs:
+            self._canvas_block(canvas_frame, title)
+
+    def _canvas_block(self, parent, title):
+        wrapper = ttk.Frame(parent)
+        wrapper.pack(side="left", expand=True, fill="both", padx=6)
+
+        ttk.Label(wrapper, text=title, font=("Arial", 10, "bold")).pack(pady=4)
+
+        canvas = tk.Canvas(
+            wrapper,
+            height=CANVAS_HEIGHT,
+            bg=CANVAS_BG,
+            highlightthickness=1,
+            highlightbackground="#2e2e2e"
+        )
+        canvas.pack(expand=True, fill="both")
+        
+        # Canvas-Referenz speichern
+        self.canvases[title] = canvas
+
+    # -------------------------------------------------
+    # Log + Status
+    # -------------------------------------------------
+    def _build_log_and_status(self):
+        frame = ttk.Frame(self.root)
+        frame.pack(fill="both", expand=True, padx=10, pady=5)
+
+        # -------------------------
+        # Log-Bereich
+        # -------------------------
+        log_frame = ttk.LabelFrame(frame, text="Log", padding=5)
+        log_frame.pack(side="left", fill="both", expand=True)
+
+        # Log-Filter
+        filter_bar = ttk.Frame(log_frame)
+        filter_bar.pack(anchor="w", pady=(0, 5))
+
+        self.log_system_toggle = tk.BooleanVar(value=True)
+        self.log_detektionxycm_toggle = tk.BooleanVar(value=True)
+        self.log_ballonrod_toggle = tk.BooleanVar(value=True)
+        self.log_entscheidung_toggle = tk.BooleanVar(value=True)
+        self.log_regie_toggle = tk.BooleanVar(value=True)
+        self.log_obs_toggle = tk.BooleanVar(value=True)
+        self.log_debug_toggle = tk.BooleanVar(value=True)
+
+        log_definitions = [
+            ("SYSTEM", self.log_system_toggle),
+            ("DETEKTION", self.log_detektionxycm_toggle),
+            ("BALL", self.log_ballonrod_toggle),
+            ("ENTSCHEIDUNG", self.log_entscheidung_toggle),
+            ("REGIE", self.log_regie_toggle),
+            ("OBS", self.log_obs_toggle),
+            ("DEBUG", self.log_debug_toggle),
+        ]
+
+        for text, var in log_definitions:
+            ttk.Checkbutton(
+                filter_bar,
+                text=text,
+                variable=var
+            ).pack(side="left", padx=4)
+
+        # -------------------------
+        # Log-Textfeld (FEHLTE!)
+        # -------------------------
+        self.log_text = ScrolledText(
+            log_frame,
+            height=6,  # Reduziert von 8 auf 6, um Platz für größere Canvas zu schaffen
+            wrap="word",
+            state="disabled"
+        )
+        self.log_text.pack(fill="both", expand=True)
+
+        # -------------------------
+        # Status-Bereich
+        # -------------------------
+        status_frame = ttk.LabelFrame(frame, text="Status", padding=10, width=250)
+        status_frame.pack(side="right", fill="y")
+
+        for status in ["OBS-Websocket-Verbindung", "Ball im Aus", "Torkandidat", "Multiball"]:
+            self._status_light(status_frame, status)
+        
+        # Setze initiale Farbe für OBS-Status auf rot (nicht verbunden)
+        self.update_obs_status(False)
+
+    def _status_light(self, parent, text):
+        f = ttk.Frame(parent)
+        f.pack(anchor="w", pady=6)
+
+        c = tk.Canvas(f, width=18, height=18)
+        c.pack(side="left")
+        
+        # Speichere die Canvas-Referenz und das Oval-Item
+        oval_id = c.create_oval(2, 2, 16, 16, fill="red")
+        self.status_lights[text] = {"canvas": c, "oval_id": oval_id}
+
+        ttk.Label(f, text=text).pack(side="left", padx=6)
+
+    # -------------------------------------------------
+    # Footer
+    # -------------------------------------------------
+    def _build_footer(self):
+        frame = ttk.Frame(self.root)
+        frame.pack(fill="x", padx=10, pady=10)
+
+        frame.columnconfigure(0, weight=1)
+
+        button_frame = ttk.Frame(frame)
+        button_frame.grid(row=0, column=1, sticky="e")
+
+        buttons = [
+            "Autoconnect",
+            "OBS-Steuerung",
+            "Input Laden",
+            "Save Log",
+            "Load Settings",
+            "Save Settings",
+            "Exit"
+        ]
+
+        for b in buttons:
+            if b == "Exit":
+                ttk.Button(button_frame, text=b, command=self.on_exit).pack(side="left", padx=4)
+            elif b == "OBS-Steuerung":
+                ttk.Button(button_frame, text=b, command=self.open_obs_ui).pack(side="left", padx=4)
+            elif b == "Autoconnect":
+                ttk.Button(button_frame, text=b, command=self.auto_connect_obs).pack(side="left", padx=4)
+            elif b == "Input Laden":
+                ttk.Button(button_frame, text=b, command=self.open_camera_ui).pack(side="left", padx=4)
+            else:
+                ttk.Button(button_frame, text=b).pack(side="left", padx=4)
+
+    # -------------------------------------------------
+    # Funktionen
+    # -------------------------------------------------
+
+    def set_obs_controller(self, obs_controller):
+        """Setzt die OBS Controller Referenz und aktualisiert den Status."""
+        self.obs_controller = obs_controller
+        if obs_controller:
+            self.update_obs_status(obs_controller.connected)
+        else:
+            self.update_obs_status(False)
+
+    def update_obs_status(self, is_connected):
+        """Aktualisiert die Farbe des OBS-Status-Lichts basierend auf dem Verbindungsstatus."""
+        status_key = "OBS-Websocket-Verbindung"
+        if status_key in self.status_lights:
+            light = self.status_lights[status_key]
+            color = "green" if is_connected else "red"
+            light["canvas"].itemconfig(light["oval_id"], fill=color)
+
+    def open_obs_ui(self):
+        """Öffnet das OBS-Steuerungsfenster."""
+        open_obs_settings(self.root, app_ui=self)
+    
+    def open_camera_ui(self):
+        """Öffnet das Kamera-Setup-Fenster."""
+        def on_camera_selected(source, backend):
+            """Callback wenn eine Kamera ausgewählt wurde."""
+            self.start_video_feed(source, backend)
+        
+        def on_camera_removed():
+            """Callback wenn die Kamera entfernt wurde."""
+            self.stop_video_feed()
+        
+        # Prüfe, ob bereits ein Fenster geöffnet ist
+        for widget in self.root.winfo_children():
+            if isinstance(widget, tk.Toplevel) and widget.title() == "Kamera-Einstellungen":
+                widget.lift()
+                widget.focus()
+                return
+        
+        # Neues Fenster öffnen
+        CameraSetupWindow(
+            self.root,
+            on_camera_selected=on_camera_selected,
+            on_camera_removed=on_camera_removed
+        )
+    
+    def auto_connect_obs(self):
+        """Versucht automatisch eine Verbindung zu OBS herzustellen mit gespeicherten Einstellungen."""
+        try:
+            config = load_config()
+            obs_config = config.get("obs", {})
+            host = obs_config.get("host", "localhost")
+            port = obs_config.get("port", 4455)
+            password = obs_config.get("password", "")
+            
+            # Falls bereits eine Verbindung existiert, trennen
+            if self.obs_controller:
+                try:
+                    self.obs_controller.disconnect()
+                except:
+                    pass
+            
+            # Neue Verbindung herstellen
+            self.obs_controller = OBSController(host, port, password)
+            self.set_obs_controller(self.obs_controller)
+            
+        except Exception as e:
+            # Bei Fehler Status auf nicht verbunden setzen
+            self.set_obs_controller(None)
+
+    def start_video_feed(self, source, backend):
+        """Startet den Video-Feed im Original Input Canvas."""
+        # Stoppe vorherigen Feed falls vorhanden
+        self.stop_video_feed()
+        
+        # Neuen Video-Capture starten
+        self.video_running = True
+        self.video_capture = cv2.VideoCapture(source, backend)
+        
+        if not self.video_capture.isOpened():
+            print(f"Fehler: Konnte Video-Capture nicht öffnen: {source}")
+            self.video_running = False
+            return
+        
+        # Starte Update-Loop in separatem Thread
+        threading.Thread(target=self._update_video_feed, daemon=True).start()
+    
+    def stop_video_feed(self):
+        """Stoppt den Video-Feed."""
+        self.video_running = False
+        if self.video_capture:
+            self.video_capture.release()
+            self.video_capture = None
+        
+        # Canvas leeren
+        if "Original Input" in self.canvases:
+            canvas = self.canvases["Original Input"]
+            canvas.delete("all")
+    
+    def _update_video_feed(self):
+        """Aktualisiert kontinuierlich den Video-Feed im Canvas."""
+        canvas = self.canvases.get("Original Input")
+        if not canvas:
+            return
+        
+        # Warte kurz, damit Canvas-Größe verfügbar ist
+        import time
+        time.sleep(0.1)
+        
+        while self.video_running and self.video_capture:
+            try:
+                ret, frame = self.video_capture.read()
+                if not ret:
+                    break
+                
+                # Frame für Canvas vorbereiten
+                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                
+                # Canvas-Größe ermitteln (mit update_idletasks für aktuelle Größe)
+                self.root.update_idletasks()
+                canvas_width = canvas.winfo_width()
+                canvas_height = canvas.winfo_height()
+                
+                # Fallback auf CANVAS_HEIGHT wenn Größe noch nicht verfügbar
+                if canvas_width <= 1:
+                    canvas_width = int(CANVAS_HEIGHT * (16/9))  # Standard-Seitenverhältnis
+                if canvas_height <= 1:
+                    canvas_height = CANVAS_HEIGHT
+                
+                # Frame an Canvas-Größe anpassen (Seitenverhältnis beibehalten)
+                frame_height, frame_width = frame_rgb.shape[:2]
+                aspect_ratio = frame_width / frame_height
+                canvas_aspect = canvas_width / canvas_height
+                
+                if aspect_ratio > canvas_aspect:
+                    # Frame ist breiter - an Breite anpassen
+                    new_width = canvas_width
+                    new_height = int(canvas_width / aspect_ratio)
+                else:
+                    # Frame ist höher - an Höhe anpassen
+                    new_height = canvas_height
+                    new_width = int(canvas_height * aspect_ratio)
+                
+                frame_resized = cv2.resize(frame_rgb, (new_width, new_height))
+                img = Image.fromarray(frame_resized)
+                imgtk = ImageTk.PhotoImage(image=img)
+                
+                # Im Hauptthread aktualisieren
+                self.root.after(0, lambda img=imgtk: self._draw_frame(canvas, img))
+                
+                # FPS begrenzen (ca. 30 FPS)
+                time.sleep(1/30)
+                
+            except Exception as e:
+                print(f"Fehler beim Lesen des Video-Frames: {e}")
+                break
+        
+        # Cleanup
+        if self.video_capture:
+            self.video_capture.release()
+            self.video_capture = None
+    
+    def _draw_frame(self, canvas, imgtk):
+        """Zeichnet einen Frame im Canvas (muss im Hauptthread aufgerufen werden)."""
+        if not self.video_running:
+            return
+        
+        canvas.delete("all")
+        canvas.create_image(0, 0, anchor="nw", image=imgtk)
+        canvas.imgtk = imgtk  # Referenz behalten, damit das Bild nicht gelöscht wird
+
+    # schließen des Programms
+    def on_exit(self):
+        # Video-Feed stoppen
+        self.stop_video_feed()
+        
+        # OBS-Verbindung trennen beim Beenden
+        if self.obs_controller:
+            try:
+                self.obs_controller.disconnect()
+            except:
+                pass
+        self.root.destroy()
+
+# ui_main.py << ENDE
