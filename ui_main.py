@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 from tkinter.scrolledtext import ScrolledText
 from ui_obs import open_obs_settings
-from ui_camera import CameraSetupWindow
+from ui_camera import CameraSetupWindow, SuppressStderr, detect_backend
 from service_obs_controller import OBSController
 from service_utils import load_config
 from service_f1_yolo import YOLOWorker
@@ -15,6 +15,9 @@ from PIL import Image, ImageTk
 import threading
 import os
 import glob
+import subprocess
+import re
+import time
 
 # Start Variablen
 CANVAS_BG = "#4a4a4a"
@@ -545,7 +548,15 @@ class AppUI:
         )
     
     def auto_connect_obs(self):
-        """Versucht automatisch eine Verbindung zu OBS herzustellen mit gespeicherten Einstellungen."""
+        """
+        Automatischer Verbindungsprozess:
+        1. Verbindung zu OBS herstellen
+        2. Kameras suchen
+        3. Nach 4 Sekunden "Kamera 3" automatisch einbinden
+        """
+        self.logger.log("Autoconnect gestartet...", LogType.SYSTEM)
+        
+        # Schritt 1: OBS-Verbindung herstellen
         try:
             config = load_config()
             obs_config = config.get("obs", {})
@@ -564,9 +575,90 @@ class AppUI:
             self.obs_controller = OBSController(host, port, password)
             self.set_obs_controller(self.obs_controller)
             
+            if self.obs_controller.connected:
+                self.logger.log(f"✅ OBS-Verbindung erfolgreich hergestellt ({host}:{port})", LogType.OBS)
+            else:
+                self.logger.log("❌ OBS-Verbindung fehlgeschlagen", LogType.OBS)
+                return
+            
         except Exception as e:
             # Bei Fehler Status auf nicht verbunden setzen
             self.set_obs_controller(None)
+            self.logger.log(f"❌ OBS-Verbindungsfehler: {e}", LogType.OBS)
+            return
+        
+        # Schritt 2: Kameras suchen (in separatem Thread)
+        self.logger.log("Suche nach Kameras...", LogType.SYSTEM)
+        threading.Thread(target=self._auto_connect_camera_search, daemon=True).start()
+    
+    def _auto_connect_camera_search(self):
+        """
+        Sucht nach Kameras und bindet nach 4 Sekunden "Kamera 3" automatisch ein.
+        """
+        devices = []
+        
+        # FFmpeg DirectShow Geräte suchen
+        try:
+            cmd = ["ffmpeg", "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"]
+            out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, universal_newlines=True)
+            names = re.findall(r'"(.*?)"', out)
+            
+            for n in names:
+                if n.lower().startswith("@"):
+                    continue
+                if "microphone" in n.lower():
+                    continue
+                backend = detect_backend(n)
+                devices.append((n, f"video={n}", backend))
+                self.logger.log(f"Gefunden (dshow): {n}", LogType.SYSTEM)
+        except Exception as e:
+            self.logger.log(f"Fehler bei FFmpeg Liste: {e}", LogType.SYSTEM)
+        
+        # OpenCV Index Geräte suchen
+        with SuppressStderr():
+            for idx in range(6):
+                if self._opencv_index_ok(idx):
+                    name = f"Kamera {idx}"
+                    devices.append((name, idx, cv2.CAP_DSHOW))
+                    self.logger.log(f"Gefunden (opencv index): {name}", LogType.SYSTEM)
+        
+        if not devices:
+            self.logger.log("Keine Kameras gefunden", LogType.SYSTEM)
+            return
+        
+        self.logger.log(f"{len(devices)} Kamera(s) gefunden", LogType.SYSTEM)
+        
+        # Schritt 3: Nach 4 Sekunden "Kamera 3" einbinden
+        time.sleep(4)
+        
+        # Suche nach "Kamera 3"
+        camera_3_found = None
+        for dev_name, src, backend in devices:
+            if dev_name == "Kamera 3":
+                camera_3_found = (src, backend)
+                break
+        
+        if camera_3_found:
+            src, backend = camera_3_found
+            self.root.after(0, lambda: self.start_video_feed(src, backend))
+            self.logger.log("✅ Kamera 3 wurde automatisch eingebunden", LogType.SYSTEM)
+        else:
+            self.logger.log("❌ Kamera 3 nicht gefunden", LogType.SYSTEM)
+    
+    def _opencv_index_ok(self, idx):
+        """
+        Prüft, ob ein OpenCV-Kamera-Index verfügbar ist.
+        """
+        try:
+            with SuppressStderr():
+                cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
+                if not cap.isOpened():
+                    return False
+                ret, _ = cap.read()
+                cap.release()
+                return ret
+        except:
+            return False
 
     def start_video_feed(self, source, backend):
         """Startet den Video-Feed im Original Input Canvas."""
