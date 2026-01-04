@@ -786,6 +786,9 @@ class AppUI:
                     
                     # Multiball-Erkennung (über FrameFilter)
                     self.frame_filter.check_multiball(len(balls))
+                    
+                    # Bereichserkennung (über FrameFilter)
+                    self.frame_filter.check_area_detection(ball_positions_cm)
                 
                 # FPS begrenzen (ca. 30 FPS)
                 time.sleep(1/30)
