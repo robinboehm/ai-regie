@@ -9,6 +9,7 @@ from ui_camera import CameraSetupWindow, SuppressStderr, detect_backend
 from service_obs_controller import OBSController
 from service_utils import load_config
 from service_f1_yolo import YOLOWorker
+from service_f2_frame_filter import FrameFilter
 from service_logger import Logger, LogType, set_global_logger
 import cv2
 from PIL import Image, ImageTk
@@ -60,6 +61,9 @@ class AppUI:
         
         # YOLO Worker
         self.yolo_worker = None
+        
+        # Frame Filter (für Multiball-Erkennung über mehrere Frames)
+        self.frame_filter = FrameFilter(status_callback=self._on_multiball_status_changed)
         
         # Logger
         self.logger = Logger(ui_callback=self._add_log_entry)
@@ -417,11 +421,14 @@ class AppUI:
         status_frame = ttk.LabelFrame(frame, text="Status", padding=10, width=250)
         status_frame.pack(side="right", fill="y")
 
-        for status in ["OBS-Websocket-Verbindung", "Ball im Aus", "Torkandidat", "Multiball"]:
+        for status in ["OBS-Websocket-Verbindung", "Multiball > Regie ausgesetzt"]:
             self._status_light(status_frame, status)
         
         # Setze initiale Farbe für OBS-Status auf rot (nicht verbunden)
         self.update_obs_status(False)
+        
+        # Setze initiale Farbe für Multiball-Status auf grau
+        self.update_multiball_status(False)
     
     def _add_log_entry(self, log_entry: str, log_type: LogType):
         """
@@ -459,8 +466,11 @@ class AppUI:
         c = tk.Canvas(f, width=18, height=18)
         c.pack(side="left")
         
+        # Initiale Farbe: rot für OBS, grau für Multiball
+        initial_color = "gray" if "Multiball" in text else "red"
+        
         # Speichere die Canvas-Referenz und das Oval-Item
-        oval_id = c.create_oval(2, 2, 16, 16, fill="red")
+        oval_id = c.create_oval(2, 2, 16, 16, fill=initial_color)
         self.status_lights[text] = {"canvas": c, "oval_id": oval_id}
 
         ttk.Label(f, text=text).pack(side="left", padx=6)
@@ -518,6 +528,24 @@ class AppUI:
             light = self.status_lights[status_key]
             color = "green" if is_connected else "red"
             light["canvas"].itemconfig(light["oval_id"], fill=color)
+    
+    def update_multiball_status(self, multiball_detected):
+        """Aktualisiert die Farbe des Multiball-Status-Lichts basierend auf dem Erkennungsstatus."""
+        status_key = "Multiball > Regie ausgesetzt"
+        if status_key in self.status_lights:
+            light = self.status_lights[status_key]
+            color = "red" if multiball_detected else "gray"
+            light["canvas"].itemconfig(light["oval_id"], fill=color)
+    
+    def _on_multiball_status_changed(self, multiball_detected):
+        """
+        Callback, der aufgerufen wird, wenn sich der Multiball-Status ändert.
+        
+        Args:
+            multiball_detected: True wenn Multiball erkannt wurde, False sonst
+        """
+        # Status-Licht im Hauptthread aktualisieren
+        self.root.after(0, lambda: self.update_multiball_status(multiball_detected))
 
     def open_obs_ui(self):
         """Öffnet das OBS-Steuerungsfenster."""
@@ -748,12 +776,16 @@ class AppUI:
                     yolo_results = self.yolo_worker.process_frame(frame, y_offset=y_offset)
                     annotated_frame = yolo_results['annotated_frame']
                     ball_positions_cm = yolo_results.get('ball_positions_cm', [])
+                    balls = yolo_results.get('balls', [])
                     
                     # Kommentiert Canvas aktualisieren
                     self._update_annotated_canvas(annotated_frame, canvas_width, canvas_height)
                     
                     # Homologation Canvas mit Bällen aktualisieren
                     self._update_homologation_canvas(ball_positions_cm)
+                    
+                    # Multiball-Erkennung (über FrameFilter)
+                    self.frame_filter.check_multiball(len(balls))
                 
                 # FPS begrenzen (ca. 30 FPS)
                 time.sleep(1/30)
