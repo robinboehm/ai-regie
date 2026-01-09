@@ -7,12 +7,19 @@ cameras:
   face cam team2: false
   iso overview table: false
   iso overview tournament: false
+decisions:
+  game_end_wait: 120.0
+  goal_wait: 3.5
+  timeout_wait: 20.0
 effects:
   2-Bar goal tracer: false
   points overlay: false
   possession timer: false
   recaps on 3bar: false
   recaps on main: false
+main:
+  obs_delay: 5.0
+  y_offset_homologation: 10.0
 obs:
   host: localhost
   password: tlGlFvbXlZhE8ltl
@@ -40,4 +47,9 @@ obs_mappings:
     enabled: true
     scene: 006_OBS_Turnament_Buffered
 orientation: vertical
+regie:
+  recab_time: 2.0
 table_type: Leo
+tweaks:
+  area_detection_percentage: 70.0
+  area_detection_time: 0.5

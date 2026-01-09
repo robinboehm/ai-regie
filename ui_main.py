@@ -7,7 +7,7 @@ from tkinter.scrolledtext import ScrolledText
 from ui_obs import open_obs_settings
 from ui_camera import CameraSetupWindow, SuppressStderr, detect_backend
 from service_obs_controller import OBSController
-from service_utils import load_config
+from service_utils import load_config, save_config
 from service_f1_yolo import YOLOWorker
 from service_f2_frame_filter import FrameFilter
 from service_logger import Logger, LogType, set_global_logger
@@ -37,7 +37,8 @@ class AppUI:
         self.var_obs_delay = tk.DoubleVar(value=5.0)
         self.var_y_offset_homologation = tk.DoubleVar(value=10.0)
 
-        self.var_ball_lost_bounce = tk.DoubleVar(value=1.0)
+        self.var_ball_lost_bounce = tk.DoubleVar(value=0.5)
+        self.var_area_detection_percentage = tk.DoubleVar(value=70.0)
 
         self.var_goal_wait = tk.DoubleVar(value=3.5)
         self.var_timeout_wait = tk.DoubleVar(value=20.0)
@@ -63,7 +64,12 @@ class AppUI:
         self.yolo_worker = None
         
         # Frame Filter (für Multiball-Erkennung über mehrere Frames)
-        self.frame_filter = FrameFilter(status_callback=self._on_multiball_status_changed)
+        # Initialisiere mit Standardwerten, werden beim Laden der Settings aktualisiert
+        self.frame_filter = FrameFilter(
+            status_callback=self._on_multiball_status_changed,
+            area_detection_time=0.5,
+            area_detection_threshold=0.70
+        )
         
         # Logger
         self.logger = Logger(ui_callback=self._add_log_entry)
@@ -74,6 +80,9 @@ class AppUI:
         
         # Initialer Log-Eintrag
         self.logger.log("User Interface ist gestartet. Guten Tag, wir können loslegen!", LogType.SYSTEM)
+        
+        # Lade Einstellungen beim Start
+        self.load_settings()
         
         # Starte periodische Statusprüfung
         self._check_obs_status()
@@ -174,7 +183,8 @@ class AppUI:
                 ("Y-Versatz Homolographie [cm]", self.var_y_offset_homologation)
             ],
             "Tweaks": [
-                ("Bounce Zeit Ball Lost [s]", self.var_ball_lost_bounce)
+                ("Bereichserkennung in [s]", self.var_ball_lost_bounce),
+                ("Bereich in [%] der Frames erkannt", self.var_area_detection_percentage)
             ],
             "Entscheidungen": [
                 ("Wartedauer Tor [s]", self.var_goal_wait),
@@ -492,8 +502,8 @@ class AppUI:
             "OBS-Steuerung",
             "Input Laden",
             "Save Log",
-            "Load Settings",
-            "Save Settings",
+            "Load Config",
+            "Save Config",
             "Exit"
         ]
 
@@ -506,6 +516,12 @@ class AppUI:
                 ttk.Button(button_frame, text=b, command=self.auto_connect_obs).pack(side="left", padx=4)
             elif b == "Input Laden":
                 ttk.Button(button_frame, text=b, command=self.open_camera_ui).pack(side="left", padx=4)
+            elif b == "Load Config":
+                ttk.Button(button_frame, text=b, command=self.load_settings).pack(side="left", padx=4)
+            elif b == "Save Config":
+                ttk.Button(button_frame, text=b, command=self.save_settings).pack(side="left", padx=4)
+            elif b == "Save Log":
+                ttk.Button(button_frame, text=b, command=self.save_log).pack(side="left", padx=4)
             else:
                 ttk.Button(button_frame, text=b).pack(side="left", padx=4)
 
@@ -778,8 +794,9 @@ class AppUI:
                     ball_positions_cm = yolo_results.get('ball_positions_cm', [])
                     balls = yolo_results.get('balls', [])
                     
-                    # Kommentiert Canvas aktualisieren
-                    self._update_annotated_canvas(annotated_frame, canvas_width, canvas_height)
+                    # Kommentiert Canvas aktualisieren (mit Bereichszeit)
+                    area_time = self.frame_filter.get_area_time()
+                    self._update_annotated_canvas(annotated_frame, canvas_width, canvas_height, area_time)
                     
                     # Homologation Canvas mit Bällen aktualisieren
                     self._update_homologation_canvas(ball_positions_cm)
@@ -811,7 +828,7 @@ class AppUI:
         canvas.create_image(0, 0, anchor="nw", image=imgtk)
         canvas.imgtk = imgtk  # Referenz behalten, damit das Bild nicht gelöscht wird
     
-    def _update_annotated_canvas(self, annotated_frame, canvas_width, canvas_height):
+    def _update_annotated_canvas(self, annotated_frame, canvas_width, canvas_height, area_time=0.0):
         """Aktualisiert das 'Kommentiert' Canvas mit dem annotierten Frame."""
         canvas = self.canvases.get("Kommentiert")
         if not canvas:
@@ -837,12 +854,12 @@ class AppUI:
             img = Image.fromarray(frame_resized)
             imgtk = ImageTk.PhotoImage(image=img)
             
-            # Im Hauptthread aktualisieren
-            self.root.after(0, lambda img=imgtk: self._draw_annotated_frame(canvas, img))
+            # Im Hauptthread aktualisieren (mit Bereichszeit)
+            self.root.after(0, lambda img=imgtk, time=area_time: self._draw_annotated_frame(canvas, img, time))
         except Exception as e:
             print(f"Fehler beim Aktualisieren des annotierten Canvas: {e}")
     
-    def _draw_annotated_frame(self, canvas, imgtk):
+    def _draw_annotated_frame(self, canvas, imgtk, area_time=0.0):
         """Zeichnet einen annotierten Frame im Canvas (muss im Hauptthread aufgerufen werden)."""
         if not self.video_running:
             return
@@ -850,6 +867,45 @@ class AppUI:
         canvas.delete("all")
         canvas.create_image(0, 0, anchor="nw", image=imgtk)
         canvas.imgtk = imgtk  # Referenz behalten
+        
+        # Zeit unten rechts anzeigen
+        if area_time > 0.0:
+            canvas_width = canvas.winfo_width()
+            canvas_height = canvas.winfo_height()
+            
+            # Zeit formatieren (Sekunden mit 1 Dezimalstelle)
+            time_str = f"{area_time:.1f}s"
+            
+            # Position unten rechts
+            text_x = canvas_width - 10
+            text_y = canvas_height - 10
+            
+            # Font für Text-Messung
+            font = ("Arial", 12, "bold")
+            
+            # Text erstellen (unsichtbar) um Bounding Box zu bekommen
+            temp_text = canvas.create_text(text_x, text_y, text=time_str, anchor="se", fill="white", font=font)
+            text_bbox = canvas.bbox(temp_text)
+            canvas.delete(temp_text)  # Temporären Text löschen
+            
+            if text_bbox:
+                # Hintergrund-Rechteck mit Padding
+                padding = 5
+                canvas.create_rectangle(
+                    text_bbox[0] - padding, text_bbox[1] - padding,
+                    text_bbox[2] + padding, text_bbox[3] + padding,
+                    fill="black", outline="white", width=1, tags="time_bg"
+                )
+            
+            # Text darüber zeichnen
+            canvas.create_text(
+                text_x, text_y,
+                text=time_str,
+                anchor="se",
+                fill="white",
+                font=font,
+                tags="time_text"
+            )
     
     def _update_homologation_canvas(self, ball_positions_cm):
         """
@@ -976,6 +1032,118 @@ class AppUI:
         else:
             print(f"Modell-Datei nicht gefunden: {model_path}")
             self.yolo_worker = None
+
+    def load_settings(self):
+        """Lädt die Einstellungen aus der config_program.yaml Datei."""
+        try:
+            config = load_config()
+            
+            # Lade Hauptparameter
+            if "main" in config:
+                main_config = config["main"]
+                if "obs_delay" in main_config:
+                    self.var_obs_delay.set(main_config["obs_delay"])
+                if "y_offset_homologation" in main_config:
+                    self.var_y_offset_homologation.set(main_config["y_offset_homologation"])
+            
+            # Lade Tweaks
+            if "tweaks" in config:
+                tweaks_config = config["tweaks"]
+                if "area_detection_time" in tweaks_config:
+                    self.var_ball_lost_bounce.set(tweaks_config["area_detection_time"])
+                if "area_detection_percentage" in tweaks_config:
+                    self.var_area_detection_percentage.set(tweaks_config["area_detection_percentage"])
+            
+            # Lade Entscheidungen
+            if "decisions" in config:
+                decisions_config = config["decisions"]
+                if "goal_wait" in decisions_config:
+                    self.var_goal_wait.set(decisions_config["goal_wait"])
+                if "timeout_wait" in decisions_config:
+                    self.var_timeout_wait.set(decisions_config["timeout_wait"])
+                if "game_end_wait" in decisions_config:
+                    self.var_game_end_wait.set(decisions_config["game_end_wait"])
+            
+            # Lade Regie
+            if "regie" in config:
+                regie_config = config["regie"]
+                if "recab_time" in regie_config:
+                    self.var_recab_time.set(regie_config["recab_time"])
+            
+            # Aktualisiere FrameFilter mit neuen Werten
+            if self.frame_filter:
+                self.frame_filter.area_detection_time = self.var_ball_lost_bounce.get()
+                self.frame_filter.area_detection_threshold = self.var_area_detection_percentage.get() / 100.0
+            
+            self.logger.log("Einstellungen wurden geladen.", LogType.SYSTEM)
+        except Exception as e:
+            self.logger.log(f"Fehler beim Laden der Einstellungen: {e}", LogType.SYSTEM)
+    
+    def save_settings(self):
+        """Speichert die aktuellen Einstellungen in die config_program.yaml Datei."""
+        try:
+            config = load_config()
+            
+            # Speichere Hauptparameter
+            if "main" not in config:
+                config["main"] = {}
+            config["main"]["obs_delay"] = self.var_obs_delay.get()
+            config["main"]["y_offset_homologation"] = self.var_y_offset_homologation.get()
+            
+            # Speichere Tweaks
+            if "tweaks" not in config:
+                config["tweaks"] = {}
+            config["tweaks"]["area_detection_time"] = self.var_ball_lost_bounce.get()
+            config["tweaks"]["area_detection_percentage"] = self.var_area_detection_percentage.get()
+            
+            # Speichere Entscheidungen
+            if "decisions" not in config:
+                config["decisions"] = {}
+            config["decisions"]["goal_wait"] = self.var_goal_wait.get()
+            config["decisions"]["timeout_wait"] = self.var_timeout_wait.get()
+            config["decisions"]["game_end_wait"] = self.var_game_end_wait.get()
+            
+            # Speichere Regie
+            if "regie" not in config:
+                config["regie"] = {}
+            config["regie"]["recab_time"] = self.var_recab_time.get()
+            
+            # Speichere Config
+            save_config(config)
+            
+            # Aktualisiere FrameFilter mit neuen Werten
+            if self.frame_filter:
+                self.frame_filter.area_detection_time = self.var_ball_lost_bounce.get()
+                self.frame_filter.area_detection_threshold = self.var_area_detection_percentage.get() / 100.0
+            
+            self.logger.log("Einstellungen wurden gespeichert.", LogType.SYSTEM)
+        except Exception as e:
+            self.logger.log(f"Fehler beim Speichern der Einstellungen: {e}", LogType.SYSTEM)
+    
+    def save_log(self):
+        """Speichert den aktuellen Log-Inhalt in die Datei Data/log.txt."""
+        try:
+            # Pfad zur Log-Datei
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            log_path = os.path.join(base_dir, "Data", "log.txt")
+            
+            # Stelle sicher, dass der Data-Ordner existiert
+            data_dir = os.path.dirname(log_path)
+            if not os.path.exists(data_dir):
+                os.makedirs(data_dir)
+            
+            # Lese den Inhalt aus dem Log-Textfeld
+            self.log_text.config(state="normal")
+            log_content = self.log_text.get("1.0", "end-1c")  # "end-1c" entfernt das letzte Zeilenende
+            self.log_text.config(state="disabled")
+            
+            # Speichere in Datei
+            with open(log_path, "w", encoding="utf-8") as f:
+                f.write(log_content)
+            
+            self.logger.log(f"Log wurde gespeichert: {log_path}", LogType.SYSTEM)
+        except Exception as e:
+            self.logger.log(f"Fehler beim Speichern des Logs: {e}", LogType.SYSTEM)
 
     # schließen des Programms
     def on_exit(self):

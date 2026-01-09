@@ -1,0 +1,21 @@
+[00:54:25] [System]: User Interface ist gestartet. Guten Tag, wir können loslegen!
+[00:54:25] [System]: Einstellungen wurden geladen.
+[00:54:29] [System]: Autoconnect gestartet...
+[00:54:29] [OBS]: ✅ OBS-Verbindung erfolgreich hergestellt (localhost:4455)
+[00:54:29] [System]: Suche nach Kameras...
+[00:54:29] [System]: Gefunden (dshow): HD Pro Webcam C920
+[00:54:29] [System]: Gefunden (dshow): HD USB Camera
+[00:54:29] [System]: Gefunden (dshow): Logi Capture
+[00:54:29] [System]: Gefunden (dshow): OBS Virtual Camera
+[00:54:29] [System]: Gefunden (dshow): Mikrofon (HD Pro Webcam C920)
+[00:54:30] [System]: Gefunden (opencv index): Kamera 3
+[00:54:30] [System]: 6 Kamera(s) gefunden
+[00:54:31] [OBS]: ✅ OBS-Websocket-Verbindung wurde wiederhergestellt.
+[00:54:34] [System]: ✅ Kamera 3 wurde automatisch eingebunden
+[00:54:35] [Bereich]: Ball @ ball_ist_weg
+[00:54:36] [Bereich]: Ball @ 5er_reihe_rechts
+[00:54:41] [System]: Log wurde gespeichert: c:\Users\MoonLab\Desktop\Streaming\Python_Projekte\AI-Regie\Data\log.txt
+[00:54:41] [Bereich]: Ball @ ball_ist_weg
+[00:54:45] [Bereich]: Ball @ 5er_reihe_links
+[00:54:45] [Bereich]: Ball @ ball_ist_weg
+[00:54:46] [Bereich]: Ball @ 5er_reihe_links

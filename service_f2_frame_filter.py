@@ -18,13 +18,15 @@ class FrameFilter:
     Implementiert Multiball-Erkennung und Bereichserkennung basierend auf Frame-Historie.
     """
     
-    def __init__(self, status_callback=None):
+    def __init__(self, status_callback=None, area_detection_time=0.5, area_detection_threshold=0.70):
         """
         Initialisiert den FrameFilter.
         
         Args:
             status_callback: Callback-Funktion, die aufgerufen wird, wenn sich der Multiball-Status ändert.
                            Signatur: callback(multiball_detected: bool)
+            area_detection_time: Zeitfenster für Bereichserkennung in Sekunden (Standard: 0.5)
+            area_detection_threshold: Schwellenwert für Bereichserkennung in Prozent (Standard: 0.70 = 70%)
         """
         self.status_callback = status_callback
         self.multiball_erkannt = False  # Globale Variable für Multiball-Status
@@ -33,6 +35,10 @@ class FrameFilter:
         # Bereichserkennung
         self.area_frame_history = []  # Liste von (timestamp, area_name) Tupeln
         self.current_area = None  # Aktuell zugeordneter Bereich
+        self.area_start_time = None  # Zeitpunkt, zu dem der aktuelle Bereich erkannt wurde
+        self.last_logged_area = None  # Zuletzt geloggter Bereich (verhindert doppeltes Loggen)
+        self.area_detection_time = area_detection_time  # Zeitfenster für Bereichserkennung
+        self.area_detection_threshold = area_detection_threshold  # Schwellenwert für Bereichserkennung
     
     def check_multiball(self, ball_count):
         """
@@ -107,8 +113,8 @@ class FrameFilter:
     
     def check_area_detection(self, ball_positions_cm):
         """
-        Prüft, ob der Ball einem Bereich zugeordnet werden kann basierend auf der Frame-Historie der letzten 0,5 Sekunden.
-        Ein Ball wird einem Bereich zugeordnet, wenn er in 70% der bewerteten Frames in diesem Bereich erkannt wurde.
+        Prüft, ob der Ball einem Bereich zugeordnet werden kann basierend auf der Frame-Historie.
+        Ein Ball wird einem Bereich zugeordnet, wenn er in einem konfigurierbaren Prozentsatz der bewerteten Frames in diesem Bereich erkannt wurde.
         
         Args:
             ball_positions_cm: Liste von Ballpositionen in cm [(x_cm, y_cm), ...] (nach Clustering)
@@ -119,10 +125,10 @@ class FrameFilter:
         
         current_time = time.time()
         
-        # Entferne Einträge, die älter als 0,5 Sekunden sind
+        # Entferne Einträge, die älter als das konfigurierte Zeitfenster sind
         self.area_frame_history = [
             (ts, area) for ts, area in self.area_frame_history
-            if current_time - ts <= 0.5
+            if current_time - ts <= self.area_detection_time
         ]
         
         # Bestimme den Bereich für den aktuellen Frame
@@ -151,20 +157,44 @@ class FrameFilter:
             for _, area in self.area_frame_history:
                 area_counts[area] = area_counts.get(area, 0) + 1
             
-            # Finde den Bereich mit dem höchsten Anteil (mindestens 70%)
+            # Finde den Bereich mit dem höchsten Anteil (mindestens konfigurierter Schwellenwert)
             total_frames = len(self.area_frame_history)
             detected_area = None
             max_percentage = 0.0
             
             for area, count in area_counts.items():
                 percentage = count / total_frames
-                if percentage >= 0.70 and percentage > max_percentage:
+                if percentage >= self.area_detection_threshold and percentage > max_percentage:
                     detected_area = area
                     max_percentage = percentage
             
-            # Nur loggen, wenn sich der Bereich tatsächlich geändert hat
-            # und es sich nicht um "ball_ist_weg" handelt
+            # Nur loggen, wenn sich der Bereich tatsächlich geändert hat UND nicht derselbe wie zuletzt geloggt
             if detected_area != self.current_area:
+                # Bereich hat sich geändert - Zeit zurücksetzen
                 self.current_area = detected_area
-                if detected_area and detected_area != "ball_ist_weg":
+                self.area_start_time = current_time if detected_area else None
+                
+                # Loggen nur wenn es ein anderer Bereich ist als zuletzt geloggt (verhindert Flackern)
+                if detected_area and detected_area != self.last_logged_area:
                     log(f"Ball @ {detected_area}", LogType.BEREICH)
+                    self.last_logged_area = detected_area
+    
+    def get_area_time(self):
+        """
+        Gibt die Zeit zurück, die der Ball im aktuellen Bereich verbracht hat.
+        
+        Returns:
+            float: Zeit in Sekunden, oder 0.0 wenn kein Bereich erkannt wurde
+        """
+        if self.current_area is None or self.area_start_time is None:
+            return 0.0
+        return time.time() - self.area_start_time
+    
+    def get_current_area(self):
+        """
+        Gibt den aktuell erkannten Bereich zurück.
+        
+        Returns:
+            str: Name des aktuellen Bereichs oder None
+        """
+        return self.current_area
