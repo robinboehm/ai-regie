@@ -36,7 +36,6 @@ class FrameFilter:
         self.area_frame_history = []  # Liste von (timestamp, area_name) Tupeln
         self.current_area = None  # Aktuell zugeordneter Bereich
         self.area_start_time = None  # Zeitpunkt, zu dem der aktuelle Bereich erkannt wurde
-        self.last_logged_area = None  # Zuletzt geloggter Bereich (verhindert doppeltes Loggen)
         self.area_detection_time = area_detection_time  # Zeitfenster für Bereichserkennung
         self.area_detection_threshold = area_detection_threshold  # Schwellenwert für Bereichserkennung
     
@@ -168,16 +167,11 @@ class FrameFilter:
                     detected_area = area
                     max_percentage = percentage
             
-            # Nur loggen, wenn sich der Bereich tatsächlich geändert hat UND nicht derselbe wie zuletzt geloggt
+            # Bereichserkennung wird jetzt vom SpielsituationenDetector übernommen
             if detected_area != self.current_area:
                 # Bereich hat sich geändert - Zeit zurücksetzen
                 self.current_area = detected_area
                 self.area_start_time = current_time if detected_area else None
-                
-                # Loggen nur wenn es ein anderer Bereich ist als zuletzt geloggt (verhindert Flackern)
-                if detected_area and detected_area != self.last_logged_area:
-                    log(f"Ball @ {detected_area}", LogType.BEREICH)
-                    self.last_logged_area = detected_area
     
     def get_area_time(self):
         """

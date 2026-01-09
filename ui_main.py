@@ -10,6 +10,7 @@ from service_obs_controller import OBSController
 from service_utils import load_config, save_config
 from service_f1_yolo import YOLOWorker
 from service_f2_frame_filter import FrameFilter
+from service_f3_spielsituation import SpielsituationenDetector
 from service_logger import Logger, LogType, set_global_logger
 import cv2
 from PIL import Image, ImageTk
@@ -39,6 +40,12 @@ class AppUI:
 
         self.var_ball_lost_bounce = tk.DoubleVar(value=0.5)
         self.var_area_detection_percentage = tk.DoubleVar(value=70.0)
+        
+        # Spielsituationen Thresholds
+        self.var_threshold_ball_on_area = tk.DoubleVar(value=1.0)
+        self.var_threshold_goal_ball_lost = tk.DoubleVar(value=2.0)
+        self.var_threshold_ball_lost = tk.DoubleVar(value=10.0)
+        self.var_threshold_game_end = tk.DoubleVar(value=300.0)
 
         self.var_goal_wait = tk.DoubleVar(value=3.5)
         self.var_timeout_wait = tk.DoubleVar(value=20.0)
@@ -69,6 +76,15 @@ class AppUI:
             status_callback=self._on_multiball_status_changed,
             area_detection_time=0.5,
             area_detection_threshold=0.70
+        )
+        
+        # Spielsituationen Detector
+        # Initialisiere mit Standardwerten, werden beim Laden der Settings aktualisiert
+        self.spielsituationen_detector = SpielsituationenDetector(
+            threshold_ball_on_area=1.0,
+            threshold_goal_ball_lost=2.0,
+            threshold_ball_lost=10.0,
+            threshold_game_end=300.0
         )
         
         # Logger
@@ -184,7 +200,11 @@ class AppUI:
             ],
             "Tweaks": [
                 ("Bereichserkennung in [s]", self.var_ball_lost_bounce),
-                ("Bereich in [%] der Frames erkannt", self.var_area_detection_percentage)
+                ("Bereich in [%] der Frames erkannt", self.var_area_detection_percentage),
+                ("Ball auf Bereich [s]", self.var_threshold_ball_on_area),
+                ("Tor Ball Lost [s]", self.var_threshold_goal_ball_lost),
+                ("Ball Lost [s]", self.var_threshold_ball_lost),
+                ("Spiel beendet [s]", self.var_threshold_game_end)
             ],
             "Entscheidungen": [
                 ("Wartedauer Tor [s]", self.var_goal_wait),
@@ -806,6 +826,15 @@ class AppUI:
                     
                     # Bereichserkennung (über FrameFilter)
                     self.frame_filter.check_area_detection(ball_positions_cm)
+                    
+                    # Spielsituationen-Erkennung
+                    current_area = self.frame_filter.get_current_area()
+                    multiball_detected = self.frame_filter.get_multiball_status()
+                    self.spielsituationen_detector.check_situations(
+                        current_area, 
+                        ball_positions_cm, 
+                        multiball_detected
+                    )
                 
                 # FPS begrenzen (ca. 30 FPS)
                 time.sleep(1/30)
@@ -1053,6 +1082,14 @@ class AppUI:
                     self.var_ball_lost_bounce.set(tweaks_config["area_detection_time"])
                 if "area_detection_percentage" in tweaks_config:
                     self.var_area_detection_percentage.set(tweaks_config["area_detection_percentage"])
+                if "threshold_ball_on_area" in tweaks_config:
+                    self.var_threshold_ball_on_area.set(tweaks_config["threshold_ball_on_area"])
+                if "threshold_goal_ball_lost" in tweaks_config:
+                    self.var_threshold_goal_ball_lost.set(tweaks_config["threshold_goal_ball_lost"])
+                if "threshold_ball_lost" in tweaks_config:
+                    self.var_threshold_ball_lost.set(tweaks_config["threshold_ball_lost"])
+                if "threshold_game_end" in tweaks_config:
+                    self.var_threshold_game_end.set(tweaks_config["threshold_game_end"])
             
             # Lade Entscheidungen
             if "decisions" in config:
@@ -1075,6 +1112,15 @@ class AppUI:
                 self.frame_filter.area_detection_time = self.var_ball_lost_bounce.get()
                 self.frame_filter.area_detection_threshold = self.var_area_detection_percentage.get() / 100.0
             
+            # Aktualisiere SpielsituationenDetector mit neuen Werten
+            if self.spielsituationen_detector:
+                self.spielsituationen_detector.update_thresholds(
+                    ball_on_area=self.var_threshold_ball_on_area.get(),
+                    goal_ball_lost=self.var_threshold_goal_ball_lost.get(),
+                    ball_lost=self.var_threshold_ball_lost.get(),
+                    game_end=self.var_threshold_game_end.get()
+                )
+            
             self.logger.log("Einstellungen wurden geladen.", LogType.SYSTEM)
         except Exception as e:
             self.logger.log(f"Fehler beim Laden der Einstellungen: {e}", LogType.SYSTEM)
@@ -1095,6 +1141,10 @@ class AppUI:
                 config["tweaks"] = {}
             config["tweaks"]["area_detection_time"] = self.var_ball_lost_bounce.get()
             config["tweaks"]["area_detection_percentage"] = self.var_area_detection_percentage.get()
+            config["tweaks"]["threshold_ball_on_area"] = self.var_threshold_ball_on_area.get()
+            config["tweaks"]["threshold_goal_ball_lost"] = self.var_threshold_goal_ball_lost.get()
+            config["tweaks"]["threshold_ball_lost"] = self.var_threshold_ball_lost.get()
+            config["tweaks"]["threshold_game_end"] = self.var_threshold_game_end.get()
             
             # Speichere Entscheidungen
             if "decisions" not in config:
@@ -1115,6 +1165,15 @@ class AppUI:
             if self.frame_filter:
                 self.frame_filter.area_detection_time = self.var_ball_lost_bounce.get()
                 self.frame_filter.area_detection_threshold = self.var_area_detection_percentage.get() / 100.0
+            
+            # Aktualisiere SpielsituationenDetector mit neuen Werten
+            if self.spielsituationen_detector:
+                self.spielsituationen_detector.update_thresholds(
+                    ball_on_area=self.var_threshold_ball_on_area.get(),
+                    goal_ball_lost=self.var_threshold_goal_ball_lost.get(),
+                    ball_lost=self.var_threshold_ball_lost.get(),
+                    game_end=self.var_threshold_game_end.get()
+                )
             
             self.logger.log("Einstellungen wurden gespeichert.", LogType.SYSTEM)
         except Exception as e:
