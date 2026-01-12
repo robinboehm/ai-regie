@@ -11,6 +11,7 @@ from service_utils import load_config, save_config
 from service_f1_yolo import YOLOWorker
 from service_f2_frame_filter import FrameFilter
 from service_f3_spielsituation import SpielsituationenDetector
+from service_f4_regie import RegieController
 from service_logger import Logger, LogType, set_global_logger
 import cv2
 from PIL import Image, ImageTk
@@ -43,15 +44,16 @@ class AppUI:
         
         # Spielsituationen Thresholds
         self.var_threshold_ball_on_area = tk.DoubleVar(value=1.0)
-        self.var_threshold_goal_ball_lost = tk.DoubleVar(value=2.0)
-        self.var_threshold_ball_lost = tk.DoubleVar(value=10.0)
-        self.var_threshold_game_end = tk.DoubleVar(value=300.0)
 
         self.var_goal_wait = tk.DoubleVar(value=3.5)
         self.var_timeout_wait = tk.DoubleVar(value=20.0)
         self.var_game_end_wait = tk.DoubleVar(value=120.0)
 
         self.var_recab_time = tk.DoubleVar(value=2.0)
+        
+        # Regie-Parameter
+        self.var_closeup_percentage = tk.DoubleVar(value=60.0)
+        self.var_faces_percentage = tk.DoubleVar(value=65.0)
 
         # OBS Controller Referenz (wird später gesetzt)
         self.obs_controller = None
@@ -82,9 +84,17 @@ class AppUI:
         # Initialisiere mit Standardwerten, werden beim Laden der Settings aktualisiert
         self.spielsituationen_detector = SpielsituationenDetector(
             threshold_ball_on_area=1.0,
-            threshold_goal_ball_lost=2.0,
-            threshold_ball_lost=10.0,
-            threshold_game_end=300.0
+            threshold_goal_ball_lost=3.5,
+            threshold_ball_lost=20.0,
+            threshold_game_end=120.0
+        )
+        
+        # Regie Controller
+        # Initialisiere mit Standardwerten, werden beim Laden der Settings aktualisiert
+        self.regie_controller = RegieController(
+            obs_controller=None,  # Wird später gesetzt
+            closeup_percentage=60.0,
+            faces_percentage=65.0
         )
         
         # Logger
@@ -201,18 +211,17 @@ class AppUI:
             "Tweaks": [
                 ("Bereichserkennung in [s]", self.var_ball_lost_bounce),
                 ("Bereich in [%] der Frames erkannt", self.var_area_detection_percentage),
-                ("Ball auf Bereich [s]", self.var_threshold_ball_on_area),
-                ("Tor Ball Lost [s]", self.var_threshold_goal_ball_lost),
-                ("Ball Lost [s]", self.var_threshold_ball_lost),
-                ("Spiel beendet [s]", self.var_threshold_game_end)
+                ("Ball auf Bereich [s]", self.var_threshold_ball_on_area)
             ],
             "Entscheidungen": [
-                ("Wartedauer Tor [s]", self.var_goal_wait),
+                ("Wartezeit Tor [s]", self.var_goal_wait),
                 ("Wartezeit Timeout [s]", self.var_timeout_wait),
-                ("Wartezeit Game End [s]", self.var_game_end_wait)
+                ("Wartezeit Spielende [s]", self.var_game_end_wait)
             ],
             "Regie": [
-                ("Recab-time [s]", self.var_recab_time)
+                ("Recab-time [s]", self.var_recab_time),
+                ("CloseUps für 3er-Reihe [%]", self.var_closeup_percentage),
+                ("Gesichter nach Tor [%]", self.var_faces_percentage)
             ]
         }
 
@@ -556,6 +565,10 @@ class AppUI:
             self.update_obs_status(obs_controller.connected)
         else:
             self.update_obs_status(False)
+        
+        # Regie-Controller aktualisieren
+        if self.regie_controller:
+            self.regie_controller.set_obs_controller(obs_controller)
 
     def update_obs_status(self, is_connected):
         """Aktualisiert die Farbe des OBS-Status-Lichts basierend auf dem Verbindungsstatus."""
@@ -638,6 +651,10 @@ class AppUI:
             # Neue Verbindung herstellen
             self.obs_controller = OBSController(host, port, password)
             self.set_obs_controller(self.obs_controller)
+            
+            # Regie-Controller aktualisieren
+            if self.regie_controller:
+                self.regie_controller.set_obs_controller(self.obs_controller)
             
             if self.obs_controller.connected:
                 self.logger.log(f"✅ OBS-Verbindung erfolgreich hergestellt ({host}:{port})", LogType.OBS)
@@ -835,6 +852,16 @@ class AppUI:
                         ball_positions_cm, 
                         multiball_detected
                     )
+                    
+                    # Regie-Entscheidungen
+                    if self.hauptfunktion_toggle.get():  # Nur wenn AI-Regie aktiviert ist
+                        current_situation = self.spielsituationen_detector.get_current_situation()
+                        self.regie_controller.set_obs_controller(self.obs_controller)
+                        self.regie_controller.check_regie_decision(
+                            current_area,
+                            current_situation,
+                            multiball_detected
+                        )
                 
                 # FPS begrenzen (ca. 30 FPS)
                 time.sleep(1/30)
@@ -1084,12 +1111,6 @@ class AppUI:
                     self.var_area_detection_percentage.set(tweaks_config["area_detection_percentage"])
                 if "threshold_ball_on_area" in tweaks_config:
                     self.var_threshold_ball_on_area.set(tweaks_config["threshold_ball_on_area"])
-                if "threshold_goal_ball_lost" in tweaks_config:
-                    self.var_threshold_goal_ball_lost.set(tweaks_config["threshold_goal_ball_lost"])
-                if "threshold_ball_lost" in tweaks_config:
-                    self.var_threshold_ball_lost.set(tweaks_config["threshold_ball_lost"])
-                if "threshold_game_end" in tweaks_config:
-                    self.var_threshold_game_end.set(tweaks_config["threshold_game_end"])
             
             # Lade Entscheidungen
             if "decisions" in config:
@@ -1106,6 +1127,10 @@ class AppUI:
                 regie_config = config["regie"]
                 if "recab_time" in regie_config:
                     self.var_recab_time.set(regie_config["recab_time"])
+                if "closeup_percentage" in regie_config:
+                    self.var_closeup_percentage.set(regie_config["closeup_percentage"])
+                if "faces_percentage" in regie_config:
+                    self.var_faces_percentage.set(regie_config["faces_percentage"])
             
             # Aktualisiere FrameFilter mit neuen Werten
             if self.frame_filter:
@@ -1116,9 +1141,16 @@ class AppUI:
             if self.spielsituationen_detector:
                 self.spielsituationen_detector.update_thresholds(
                     ball_on_area=self.var_threshold_ball_on_area.get(),
-                    goal_ball_lost=self.var_threshold_goal_ball_lost.get(),
-                    ball_lost=self.var_threshold_ball_lost.get(),
-                    game_end=self.var_threshold_game_end.get()
+                    goal_ball_lost=self.var_goal_wait.get(),
+                    ball_lost=self.var_timeout_wait.get(),
+                    game_end=self.var_game_end_wait.get()
+                )
+            
+            # Aktualisiere RegieController mit neuen Werten
+            if self.regie_controller:
+                self.regie_controller.update_percentages(
+                    closeup_percentage=self.var_closeup_percentage.get(),
+                    faces_percentage=self.var_faces_percentage.get()
                 )
             
             self.logger.log("Einstellungen wurden geladen.", LogType.SYSTEM)
@@ -1142,9 +1174,6 @@ class AppUI:
             config["tweaks"]["area_detection_time"] = self.var_ball_lost_bounce.get()
             config["tweaks"]["area_detection_percentage"] = self.var_area_detection_percentage.get()
             config["tweaks"]["threshold_ball_on_area"] = self.var_threshold_ball_on_area.get()
-            config["tweaks"]["threshold_goal_ball_lost"] = self.var_threshold_goal_ball_lost.get()
-            config["tweaks"]["threshold_ball_lost"] = self.var_threshold_ball_lost.get()
-            config["tweaks"]["threshold_game_end"] = self.var_threshold_game_end.get()
             
             # Speichere Entscheidungen
             if "decisions" not in config:
@@ -1157,6 +1186,8 @@ class AppUI:
             if "regie" not in config:
                 config["regie"] = {}
             config["regie"]["recab_time"] = self.var_recab_time.get()
+            config["regie"]["closeup_percentage"] = self.var_closeup_percentage.get()
+            config["regie"]["faces_percentage"] = self.var_faces_percentage.get()
             
             # Speichere Config
             save_config(config)
@@ -1170,9 +1201,16 @@ class AppUI:
             if self.spielsituationen_detector:
                 self.spielsituationen_detector.update_thresholds(
                     ball_on_area=self.var_threshold_ball_on_area.get(),
-                    goal_ball_lost=self.var_threshold_goal_ball_lost.get(),
-                    ball_lost=self.var_threshold_ball_lost.get(),
-                    game_end=self.var_threshold_game_end.get()
+                    goal_ball_lost=self.var_goal_wait.get(),
+                    ball_lost=self.var_timeout_wait.get(),
+                    game_end=self.var_game_end_wait.get()
+                )
+            
+            # Aktualisiere RegieController mit neuen Werten
+            if self.regie_controller:
+                self.regie_controller.update_percentages(
+                    closeup_percentage=self.var_closeup_percentage.get(),
+                    faces_percentage=self.var_faces_percentage.get()
                 )
             
             self.logger.log("Einstellungen wurden gespeichert.", LogType.SYSTEM)

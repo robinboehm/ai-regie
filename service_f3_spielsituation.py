@@ -39,11 +39,10 @@ class SpielsituationenDetector:
         self.last_area_before_lost = None  # Letzter Bereich vor dem Ball verschwindet
         self.ball_lost_start_time = None  # Zeitpunkt, zu dem der Ball verschwunden ist
         
-        # Tracking für "Ball auf Bereich" Situationen
+        # Tracking für "Ball auf Bereich" Situationen (nur für Tor-Erkennung, kein Loggen)
         self.current_area = None
         self.area_start_time = None
         self.last_logged_situation = None  # Verhindert doppeltes Loggen derselben Situation
-        self.last_logged_area = None  # Zuletzt geloggter Bereich (für sofortige Bereichserkennung)
         
         # Tracking für Bewegung
         self.last_ball_position = None
@@ -179,27 +178,13 @@ class SpielsituationenDetector:
                     self.last_logged_situation = "ball_ist_weg"
                 return
         
-        # Prüfe "Ball auf Bereich" Situationen
+        # Tracking für "Ball auf Bereich" Situationen (nur für Tor-Erkennung, kein Loggen)
         if current_area and current_area != "ball_ist_weg":
             if current_area != self.current_area:
-                # Bereich hat sich geändert - sofortige Bereichserkennung loggen
-                if current_area != self.last_logged_area:
-                    log(f"Ball @ {current_area}", LogType.SPIELSITUATION)
-                    self.last_logged_area = current_area
-                
                 # Bereich hat sich geändert
                 self.current_area = current_area
                 self.area_start_time = current_time
                 self.last_logged_situation = None  # Reset für neue Situation
-            else:
-                # Gleicher Bereich - prüfe ob Zeit überschritten für "Ball auf Bereich"
-                if self.area_start_time is not None:
-                    time_in_area = current_time - self.area_start_time
-                    if time_in_area >= self.threshold_ball_on_area:
-                        situation_name = f"Ball auf der {current_area}"
-                        if self.last_logged_situation != situation_name:
-                            log(situation_name, LogType.SPIELSITUATION)
-                            self.last_logged_situation = situation_name
         else:
             # Kein Bereich oder ball_ist_weg - speichere letzten Bereich für Tor-Erkennung
             if self.current_area and self.current_area != "ball_ist_weg":
@@ -207,12 +192,6 @@ class SpielsituationenDetector:
                 if self.ball_lost_start_time is None:
                     # Speichere den Bereich, bevor der Ball verschwindet
                     self.last_area_before_lost = self.current_area
-            
-            # Logge "ball_ist_weg" wenn der Bereich sich zu ball_ist_weg geändert hat
-            if current_area == "ball_ist_weg" and self.current_area != "ball_ist_weg":
-                if self.last_logged_area != "ball_ist_weg":
-                    log("Ball @ ball_ist_weg", LogType.SPIELSITUATION)
-                    self.last_logged_area = "ball_ist_weg"
             
             # Reset für Bereichserkennung
             if self.current_area is not None:
@@ -247,3 +226,12 @@ class SpielsituationenDetector:
             return "Tor von der verteidigung_rechts"
         
         return None
+    
+    def get_current_situation(self):
+        """
+        Gibt die aktuelle Spielsituation zurück.
+        
+        Returns:
+            str: Name der aktuellen Spielsituation oder None
+        """
+        return self.last_logged_situation

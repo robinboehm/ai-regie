@@ -5,7 +5,8 @@
 # Imports
 # -------------------
 import time
-from service_logger import log, LogType
+from datetime import datetime
+from service_logger import log, LogType, get_logger
 from var_constants import AREAS
 from service_utils import point_in_area
 
@@ -38,6 +39,8 @@ class FrameFilter:
         self.area_start_time = None  # Zeitpunkt, zu dem der aktuelle Bereich erkannt wurde
         self.area_detection_time = area_detection_time  # Zeitfenster für Bereichserkennung
         self.area_detection_threshold = area_detection_threshold  # Schwellenwert für Bereichserkennung
+        self.last_logged_area = None  # Zuletzt geloggter Bereich (verhindert doppeltes Loggen)
+        self.last_area_before_lost = None  # Letzter Bereich vor "ball_ist_weg" (für Kontinuität)
     
     def check_multiball(self, ball_count):
         """
@@ -167,11 +170,53 @@ class FrameFilter:
                     detected_area = area
                     max_percentage = percentage
             
-            # Bereichserkennung wird jetzt vom SpielsituationenDetector übernommen
+            # Logge Bereichserkennung, wenn sich der Bereich geändert hat und nicht derselbe wie zuletzt geloggt
             if detected_area != self.current_area:
-                # Bereich hat sich geändert - Zeit zurücksetzen
-                self.current_area = detected_area
-                self.area_start_time = current_time if detected_area else None
+                # Prüfe ob Ball wieder im gleichen Bereich ist wie vor "ball_ist_weg"
+                if detected_area and detected_area != "ball_ist_weg":
+                    if detected_area == self.last_area_before_lost:
+                        # Ball ist wieder im gleichen Bereich wie vor "ball_ist_weg"
+                        # Behandle als durchgängig - kein neuer Log, aber last_logged_area aktualisieren
+                        self.current_area = detected_area
+                        # Zeit nicht zurücksetzen, um Kontinuität zu wahren
+                        if self.area_start_time is None:
+                            self.area_start_time = current_time - self.area_detection_time
+                        self.last_logged_area = detected_area
+                        self.last_area_before_lost = None  # Reset nach erfolgreicher Wiedererkennung
+                    else:
+                        # Neuer Bereich oder erster Bereich nach "ball_ist_weg"
+                        self.current_area = detected_area
+                        self.area_start_time = current_time if detected_area else None
+                        
+                        # Logge nur wenn es ein anderer Bereich ist als zuletzt geloggt
+                        if detected_area != self.last_logged_area:
+                            # Timestamp ist der Beginn der Erkennung (current_time - area_detection_time)
+                            detection_start_time = current_time - self.area_detection_time
+                            timestamp_str = datetime.fromtimestamp(detection_start_time).strftime("%H:%M:%S")
+                            # Logge mit benutzerdefiniertem Timestamp (Erkennungsbeginn)
+                            log_entry = f"[{timestamp_str}] [{LogType.BEREICH.value}]: Ball @ {detected_area}"
+                            logger = get_logger()
+                            if logger.ui_callback:
+                                logger.ui_callback(log_entry, LogType.BEREICH)
+                            # Auch in Historie speichern
+                            logger.log_history.append({
+                                'timestamp': timestamp_str,
+                                'type': LogType.BEREICH,
+                                'message': f"Ball @ {detected_area}",
+                                'full_entry': log_entry
+                            })
+                            self.last_logged_area = detected_area
+                        self.last_area_before_lost = None  # Reset
+                elif detected_area == "ball_ist_weg" or detected_area is None:
+                    # Ball ist weg - speichere letzten Bereich für Kontinuität
+                    if self.current_area and self.current_area != "ball_ist_weg":
+                        self.last_area_before_lost = self.current_area
+                    self.current_area = detected_area
+                    self.area_start_time = None
+                else:
+                    # Fallback
+                    self.current_area = detected_area
+                    self.area_start_time = current_time if detected_area else None
     
     def get_area_time(self):
         """
