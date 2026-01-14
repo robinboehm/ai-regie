@@ -40,6 +40,7 @@ class RegieController:
             "current_game_state": None,  # Aktuelle Spielsituation (z.B. "Tor von der 3er_reihe_links")
             "last_scene_change_timestamp": None,  # Zeitpunkt des letzten Szenenwechsels
             "last_logical_state": None,  # Letzter vollständiger logischer Zustand (für Vergleich)
+            "last_high_level_state": None,  # Letzter Top-Level-Zustand (Situation/Multiball/Bereich/None)
             "current_regie_decision": None,  # Letzte Regie-Entscheidung (verhindert doppelte Logs)
             "last_handled_area_stable": None  # Letzter stabil behandelter Bereich (verhindert erneute Entscheidungen bei kurzem Verschwinden)
         }
@@ -760,27 +761,26 @@ class RegieController:
         elif multiball_detected:
             return "multiball"
         elif current_area and current_area != "ball_ist_weg":
-            # Für 3er_reihe_links/rechts: Entscheidung in den Key einbeziehen
-            if current_area == "3er_reihe_links":
-                decision = self.closeup_decision_3er_links
-                if decision is True:
-                    return f"area:{current_area}:closeup"
-                elif decision is False:
-                    return f"area:{current_area}:main"
-                else:
-                    return f"area:{current_area}:pending"
-            elif current_area == "3er_reihe_rechts":
-                decision = self.closeup_decision_3er_rechts
-                if decision is True:
-                    return f"area:{current_area}:closeup"
-                elif decision is False:
-                    return f"area:{current_area}:main"
-                else:
-                    return f"area:{current_area}:pending"
-            else:
-                return f"area:{current_area}"
+            # WICHTIG: Der logische Zustand darf NICHT von einer Zufallsentscheidung pro Frame abhängen.
+            # Die CloseUp-Entscheidung (3er links/rechts) wird *einmalig beim Eintritt* getroffen
+            # und danach nicht erneut ausgewürfelt, solange der Bereich gleich bleibt.
+            return f"area:{current_area}"
         else:
             return "none"
+
+    def _get_high_level_state_key(self, current_area, spielsituation, multiball_detected):
+        """
+        Top-Level-State für Reset-Entscheidungen.
+        Dieser Key ist absichtlich gröber als _get_logical_state_key und wird genutzt, um
+        Caches/Entscheidungen nur dann zu resetten, wenn wirklich ein neuer Zustand eintritt.
+        """
+        if spielsituation:
+            return f"situation:{spielsituation}"
+        if multiball_detected:
+            return "multiball"
+        if current_area and current_area != "ball_ist_weg":
+            return f"area:{current_area}"
+        return "none"
     
     def _reset_state_for_new_situation(self):
         """Setzt alle State-Variablen zurück, wenn eine neue Situation eintritt."""
@@ -812,6 +812,14 @@ class RegieController:
         
         # Erstelle logischen Zustandsschlüssel
         logical_state = self._get_logical_state_key(current_area, spielsituation, multiball_detected)
+
+        # Top-Level-State: nur bei echten Wechseln State/Caches zurücksetzen.
+        # Sonst würden wir z.B. die einmalig getroffene CloseUp-Entscheidung wieder löschen
+        # und pro Frame neu würfeln (-> Flackern + redundante OBS-Set-Calls).
+        high_level_state = self._get_high_level_state_key(current_area, spielsituation, multiball_detected)
+        if high_level_state != self.regie_state.get("last_high_level_state"):
+            self._reset_state_for_new_situation()
+            self.regie_state["last_high_level_state"] = high_level_state
         
         # Prüfe, ob sich der logische Zustand geändert hat
         if logical_state == self.regie_state["last_logical_state"]:
@@ -849,9 +857,6 @@ class RegieController:
                         else:
                             # Entscheidung bereits getroffen - keine neue Aktion nötig
                             return
-        
-        # Neuer logischer Zustand - State zurücksetzen
-        self._reset_state_for_new_situation()
         
         # State aktualisieren
         self.regie_state["current_ball_area"] = current_area if current_area and current_area != "ball_ist_weg" else None

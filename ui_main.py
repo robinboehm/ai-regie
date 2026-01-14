@@ -854,7 +854,6 @@ class AppUI:
                     # Regie-Entscheidungen
                     if self.hauptfunktion_toggle.get():  # Nur wenn AI-Regie aktiviert ist
                         current_situation = self.spielsituationen_detector.get_current_situation()
-                        self.regie_controller.set_obs_controller(self.obs_controller)
                         self.regie_controller.check_regie_decision(
                             current_area,
                             current_situation,
