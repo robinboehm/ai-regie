@@ -16,7 +16,6 @@ class SpielsituationenDetector:
     """
     
     def __init__(self, 
-                 threshold_ball_on_area=1.0,
                  threshold_goal_ball_lost=2.0,
                  threshold_ball_lost=10.0,
                  threshold_game_end=300.0):
@@ -24,12 +23,10 @@ class SpielsituationenDetector:
         Initialisiert den SpielsituationenDetector.
         
         Args:
-            threshold_ball_on_area: Mindestzeit in Sekunden, die der Ball in einem Bereich sein muss (Standard: 1.0)
             threshold_goal_ball_lost: Mindestzeit in Sekunden, die der Ball verschwinden muss für Tor-Erkennung (Standard: 2.0)
             threshold_ball_lost: Mindestzeit in Sekunden, die der Ball weg sein muss für "ball_ist_weg" (Standard: 10.0)
             threshold_game_end: Mindestzeit in Sekunden, die der Ball weg sein muss für "Spiel beendet" (Standard: 300.0)
         """
-        self.threshold_ball_on_area = threshold_ball_on_area
         self.threshold_goal_ball_lost = threshold_goal_ball_lost
         self.threshold_ball_lost = threshold_ball_lost
         self.threshold_game_end = threshold_game_end
@@ -49,18 +46,15 @@ class SpielsituationenDetector:
         self.last_position_time = None
         self.position_change_threshold = 5.0  # Mindestbewegung in cm, um als Bewegung zu gelten
     
-    def update_thresholds(self, ball_on_area=None, goal_ball_lost=None, ball_lost=None, game_end=None):
+    def update_thresholds(self, goal_ball_lost=None, ball_lost=None, game_end=None):
         """
         Aktualisiert die Thresholds zur Laufzeit.
         
         Args:
-            ball_on_area: Neue Mindestzeit für "Ball auf Bereich"
             goal_ball_lost: Neue Mindestzeit für Tor-Erkennung
             ball_lost: Neue Mindestzeit für "ball_ist_weg"
             game_end: Neue Mindestzeit für "Spiel beendet"
         """
-        if ball_on_area is not None:
-            self.threshold_ball_on_area = ball_on_area
         if goal_ball_lost is not None:
             self.threshold_goal_ball_lost = goal_ball_lost
         if ball_lost is not None:
@@ -224,6 +218,14 @@ class SpielsituationenDetector:
         # Tor von der verteidigung_rechts: Ball war auf verteidigung_rechts, jetzt auf 5er_reihe_links
         if area_before_lost == "verteidigung_rechts" and area_after_return == "5er_reihe_links":
             return "Tor von der verteidigung_rechts"
+        
+        # Tor von der 5er_reihe_links: Ball war auf 5er_reihe_links, jetzt auf 5er_reihe_rechts
+        if area_before_lost == "5er_reihe_links" and area_after_return == "5er_reihe_rechts":
+            return "Tor von der 5er_reihe_links"
+        
+        # Tor von der 5er_reihe_rechts: Ball war auf 5er_reihe_rechts, jetzt auf 5er_reihe_links
+        if area_before_lost == "5er_reihe_rechts" and area_after_return == "5er_reihe_links":
+            return "Tor von der 5er_reihe_rechts"
         
         return None
     

@@ -1,185 +1,105 @@
-[00:11:23] [System]: User Interface ist gestartet. Guten Tag, wir können loslegen!
-[00:11:23] [System]: Einstellungen wurden geladen.
-[00:11:25] [System]: Autoconnect gestartet...
-[00:11:25] [OBS]: ✅ OBS-Verbindung erfolgreich hergestellt (localhost:4455)
-[00:11:26] [System]: Suche nach Kameras...
-[00:11:26] [System]: Gefunden (dshow): HD Pro Webcam C920
-[00:11:26] [System]: Gefunden (dshow): HD USB Camera
-[00:11:26] [System]: Gefunden (dshow): Logi Capture
-[00:11:26] [System]: Gefunden (dshow): OBS Virtual Camera
-[00:11:26] [System]: Gefunden (dshow): Mikrofon (HD Pro Webcam C920)
-[00:11:26] [OBS]: ✅ OBS-Websocket-Verbindung wurde wiederhergestellt.
-[00:11:27] [System]: Gefunden (opencv index): Kamera 3
-[00:11:27] [System]: 6 Kamera(s) gefunden
-[00:11:31] [System]: ✅ Kamera 3 wurde automatisch eingebunden
-[00:11:34] [Bereich]: Ball @ 5er_reihe_links
-[00:11:34] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:11:36] [Bereich]: Ball @ 5er_reihe_rechts
-[00:11:37] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:11:44] [Bereich]: Ball @ 5er_reihe_links
-[00:11:44] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:11:47] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:11:49] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:11:55] [Bereich]: Ball @ 3er_reihe_links
-[00:11:55] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:12:02] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:12:09] [Bereich]: Ball @ 5er_reihe_rechts
-[00:12:10] [Spielsituation]: Tor von der 3er_reihe_links
-[00:12:10] [Regie]: Regie: Faces nach Tor von 3er_reihe_links übersprungen (35.0% Zufall) - Main-buffered beibehalten
-[00:12:10] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_links (Faces übersprungen))
-[00:12:10] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:12:13] [Bereich]: Ball @ 3er_reihe_rechts
-[00:12:13] [Regie]: Regie: CloseUp für 3er_reihe_rechts übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:12:14] [Regie]: Regie: CloseUp für 3er_reihe_rechts übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:12:26] [Bereich]: Ball @ 5er_reihe_links
-[00:12:27] [Spielsituation]: Tor von der 3er_reihe_rechts
-[00:12:27] [Regie]: Regie: Szene '004_OBS_Faces_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_rechts)
-[00:12:27] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:12:30] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_rechts (nach Faces))
-[00:12:32] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:12:34] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:12:40] [Bereich]: Ball @ 5er_reihe_rechts
-[00:12:40] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:12:43] [Bereich]: Ball @ verteidigung_links
-[00:12:44] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:12:45] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:12:46] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:12:49] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:12:54] [Bereich]: Ball @ 5er_reihe_rechts
-[00:12:54] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:12:58] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:13:00] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:13:01] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:13:02] [Bereich]: Ball @ 3er_reihe_rechts
-[00:13:02] [Regie]: Regie: CloseUp für 3er_reihe_rechts übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:13:04] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:13:21] [Regie]: Regie: CloseUp für 3er_reihe_rechts übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:13:22] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:13:26] [Regie]: Regie: CloseUp für 3er_reihe_rechts übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:13:32] [Bereich]: Ball @ 5er_reihe_links
-[00:13:32] [Spielsituation]: Tor von der 3er_reihe_rechts
-[00:13:33] [Regie]: Regie: Szene '004_OBS_Faces_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_rechts)
-[00:13:33] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:13:33] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:13:35] [Bereich]: Ball @ 3er_reihe_links
-[00:13:36] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:13:36] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_rechts (nach Faces))
-[00:13:38] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:13:41] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:13:48] [Bereich]: Ball @ verteidigung_links
-[00:13:48] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:13:51] [Bereich]: Ball @ 3er_reihe_rechts
-[00:13:51] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:14:02] [Bereich]: Ball @ 5er_reihe_links
-[00:14:03] [Spielsituation]: Tor von der 3er_reihe_rechts
-[00:14:03] [Regie]: Regie: Szene '004_OBS_Faces_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_rechts)
-[00:14:03] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:14:04] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:14:06] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:14:06] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_rechts (nach Faces))
-[00:14:09] [Bereich]: Ball @ 5er_reihe_rechts
-[00:14:09] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:14:12] [Bereich]: Ball @ 3er_reihe_rechts
-[00:14:12] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:14:13] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:14:14] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:14:16] [Regie]: Regie: CloseUp für 3er_reihe_rechts übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:14:16] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:14:31] [Regie]: Regie: Faces nach Tor von 3er_reihe_rechts übersprungen (35.0% Zufall) - Main-buffered beibehalten
-[00:14:31] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_rechts (Faces übersprungen))
-[00:14:31] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:14:32] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:14:44] [Bereich]: Ball @ 5er_reihe_rechts
-[00:14:44] [Spielsituation]: Tor von der 3er_reihe_links
-[00:14:44] [Regie]: Regie: Szene '004_OBS_Faces_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_links)
-[00:14:44] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:14:47] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_links (nach Faces))
-[00:14:51] [Bereich]: Ball @ verteidigung_rechts
-[00:14:51] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:14:53] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:14:58] [Bereich]: Ball @ 3er_reihe_rechts
-[00:14:58] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:15:01] [Bereich]: Ball @ verteidigung_links
-[00:15:01] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:15:12] [Bereich]: Ball @ 5er_reihe_rechts
-[00:15:13] [Spielsituation]: Tor von der verteidigung_links
-[00:15:13] [Regie]: Regie: Faces nach Tor von verteidigung_links übersprungen (35.0% Zufall) - Main-buffered beibehalten
-[00:15:13] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Spielsituation: Tor von der verteidigung_links (Faces übersprungen))
-[00:15:13] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:15:14] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:15:15] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:15:16] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:15:18] [Bereich]: Ball @ 5er_reihe_links
-[00:15:18] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:15:20] [Bereich]: Ball @ 3er_reihe_rechts
-[00:15:20] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:15:24] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:15:25] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:15:32] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:15:34] [Bereich]: Ball @ verteidigung_rechts
-[00:15:34] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:15:36] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:15:47] [Bereich]: Ball @ 3er_reihe_links
-[00:15:48] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:15:53] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:15:54] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:15:55] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:15:56] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:16:01] [Bereich]: Ball @ verteidigung_rechts
-[00:16:01] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:16:03] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:16:06] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:16:07] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:16:08] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:16:13] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:16:17] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:16:34] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:16:41] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:16:42] [Bereich]: Ball @ 3er_reihe_links
-[00:16:43] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:16:45] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:16:50] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:16:53] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:16:55] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:16:57] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:17:11] [Bereich]: Ball @ 5er_reihe_rechts
-[00:17:12] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:17:13] [Bereich]: Ball @ 3er_reihe_links
-[00:17:14] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:17:21] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:17:22] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:17:34] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:17:38] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:17:38] [Bereich]: Ball @ verteidigung_rechts
-[00:17:38] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:17:41] [Bereich]: Ball @ 5er_reihe_rechts
-[00:17:42] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:18:23] [Bereich]: Ball @ 5er_reihe_links
-[00:18:24] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:18:25] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:18:26] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_links)
-[00:18:27] [Bereich]: Ball @ 3er_reihe_links
-[00:18:28] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:18:31] [Bereich]: Ball @ verteidigung_rechts
-[00:18:31] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:18:32] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:18:40] [Bereich]: Ball @ verteidigung_links
-[00:18:41] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:18:43] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:18:47] [Bereich]: Ball @ 3er_reihe_rechts
-[00:18:48] [Regie]: Regie: Szene '002_OBS-Closeup-Right_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_rechts)
-[00:18:49] [Bereich]: Ball @ verteidigung_links
-[00:18:50] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:18:54] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_links)
-[00:18:55] [Bereich]: Ball @ verteidigung_rechts
-[00:18:55] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
-[00:18:56] [Bereich]: Ball @ 3er_reihe_links
-[00:18:56] [Regie]: Regie: CloseUp für 3er_reihe_links übersprungen (40.0% Zufall) - Main-buffered beibehalten
-[00:19:00] [Regie]: Regie: Szene '003_OBS-Closeup-Left_Buffered' gesetzt (Bereichserkennung: Ball auf der 3er_reihe_links)
-[00:19:07] [Bereich]: Ball @ 5er_reihe_rechts
-[00:19:08] [Spielsituation]: Tor von der 3er_reihe_links
-[00:19:08] [Regie]: Regie: Szene '004_OBS_Faces_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_links)
-[00:19:08] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der 5er_reihe_rechts)
-[00:19:11] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Spielsituation: Tor von der 3er_reihe_links (nach Faces))
-[00:19:10] [Bereich]: Ball @ verteidigung_rechts
-[00:19:11] [Regie]: Regie: Szene '001_OBS-Main_Buffered' gesetzt (Bereichserkennung: Ball auf der verteidigung_rechts)
+[01:10:03] [System]: User Interface ist gestartet. Guten Tag, wir können loslegen!
+[01:10:03] [System]: Einstellungen wurden geladen.
+[01:10:05] [System]: Autoconnect gestartet...
+[01:10:05] [OBS]: ✅ OBS-Verbindung erfolgreich hergestellt (localhost:4455)
+[01:10:05] [System]: Suche nach Kameras...
+[01:10:05] [System]: Gefunden (dshow): HD Pro Webcam C920
+[01:10:05] [System]: Gefunden (dshow): HD USB Camera
+[01:10:05] [System]: Gefunden (dshow): Logi Capture
+[01:10:05] [System]: Gefunden (dshow): OBS Virtual Camera
+[01:10:05] [System]: Gefunden (dshow): Mikrofon (HD Pro Webcam C920)
+[01:10:06] [System]: Gefunden (opencv index): Kamera 3
+[01:10:06] [System]: 6 Kamera(s) gefunden
+[01:10:06] [OBS]: ✅ OBS-Websocket-Verbindung wurde wiederhergestellt.
+[01:10:10] [System]: ✅ Kamera 3 wurde automatisch eingebunden
+[01:10:12] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
+[01:10:19] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:19] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:20] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:20] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:21] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:22] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:22] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:23] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:23] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:24] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:24] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
+[01:10:29] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
+[01:10:39] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
+[01:10:43] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
+[01:10:47] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:10:48] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:10:48] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:10:53] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:10:53] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:10:54] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:10:54] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:10:58] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
+[01:11:04] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
+[01:11:06] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
+[01:11:07] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:11:09] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:11:10] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:11:10] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:11:12] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:11:12] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
+[01:11:17] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
+[01:11:25] [Bereich]: Ball @ 3er_reihe_rechts
+[01:11:37] [Bereich]: Ball @ verteidigung_links
+[01:11:42] [Bereich]: Ball @ 5er_reihe_rechts
+[01:11:44] [Bereich]: Ball @ 5er_reihe_links
+[01:11:48] [Bereich]: Ball @ verteidigung_rechts
+[01:11:51] [Bereich]: Ball @ 3er_reihe_rechts
+[01:11:56] [Bereich]: Ball @ 5er_reihe_rechts
+[01:12:02] [Bereich]: Ball @ 5er_reihe_links
+[01:12:04] [Bereich]: Ball @ 3er_reihe_rechts
+[01:12:11] [Bereich]: Ball @ verteidigung_links
+[01:12:29] [Bereich]: Ball @ verteidigung_rechts
+[01:12:35] [Bereich]: Ball @ 3er_reihe_links
+[01:12:40] [Bereich]: Ball @ verteidigung_rechts
+[01:12:52] [Bereich]: Ball @ 5er_reihe_links
+[01:12:55] [Bereich]: Ball @ 5er_reihe_rechts
+[01:12:58] [Bereich]: Ball @ verteidigung_links
+[01:13:07] [Bereich]: Ball @ verteidigung_rechts
+[01:13:10] [Bereich]: Ball @ 5er_reihe_rechts
+[01:13:18] [Bereich]: Ball @ verteidigung_links
+[01:13:22] [Bereich]: Ball @ verteidigung_rechts
+[01:13:33] [Bereich]: Ball @ 3er_reihe_rechts
+[01:13:39] [Bereich]: Ball @ 5er_reihe_rechts
+[01:13:50] [Bereich]: Ball @ 3er_reihe_rechts
+[01:14:58] [Spielsituation]: Tor von der 3er_reihe_rechts
+[01:15:42] [Spielsituation]: Tor von der 3er_reihe_links
+[01:15:53] [Spielsituation]: Tor von der 5er_reihe_rechts
+[01:16:53] [Spielsituation]: Tor von der verteidigung_rechts
+[01:17:07] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: verteidigung_rechts)
+[01:17:13] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: verteidigung_rechts)
+[01:17:19] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: verteidigung_rechts)
+[01:17:21] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: verteidigung_rechts)
+[01:17:26] [Regie]: Szene 'Left_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_links))
+[01:17:26] [Regie]: Szene 'Left_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_links))
+[01:17:28] [Regie]: CloseUp für 3er_reihe_links übersprungen (60.0% Zufall) - Main-buffered beibehalten
+[01:17:28] [Regie]: CloseUp für 3er_reihe_links übersprungen (60.0% Zufall) - Main-buffered beibehalten
+[01:17:36] [Regie]: Szene 'Faces' wird gesetzt (Spielsituation: Tor von der 3er_reihe_links)
+[01:17:36] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: 5er_reihe_rechts)
+[01:17:39] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: 5er_reihe_rechts)
+[01:17:42] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: 5er_reihe_rechts)
+[01:17:45] [Regie]: Szene 'Right_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_rechts))
+[01:17:46] [Regie]: Szene 'Right_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_rechts))
+[01:17:46] [Regie]: Szene 'Right_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_rechts))
+[01:17:48] [Regie]: CloseUp für 3er_reihe_rechts übersprungen (60.0% Zufall) - Main-buffered beibehalten
+[01:17:49] [Regie]: CloseUp für 3er_reihe_rechts übersprungen (60.0% Zufall) - Main-buffered beibehalten
+[01:17:58] [Regie]: Szene 'Faces' wird gesetzt (Spielsituation: Tor von der 3er_reihe_rechts)
+[01:18:01] [Regie]: Szene 'Main_buffered' wird gesetzt (Spielsituation: Tor von der 3er_reihe_rechts (nach Faces))
+[01:18:02] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: 5er_reihe_links)
+[01:18:02] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: 5er_reihe_links)
+[01:18:03] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: verteidigung_rechts)
+[01:18:06] [Regie]: CloseUp für 3er_reihe_links übersprungen (60.0% Zufall) - Main-buffered beibehalten
+[01:18:06] [Regie]: CloseUp für 3er_reihe_links übersprungen (60.0% Zufall) - Main-buffered beibehalten
+[01:18:07] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: verteidigung_rechts)
+[01:18:16] [Regie]: Szene 'Left_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_links))
+[01:18:16] [Regie]: Szene 'Left_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_links))
+[01:18:17] [Regie]: CloseUp für 3er_reihe_links übersprungen (60.0% Zufall) - Main-buffered beibehalten
+[01:18:18] [Regie]: Szene 'Left_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_links))
+[01:18:18] [Regie]: CloseUp für 3er_reihe_links übersprungen (60.0% Zufall) - Main-buffered beibehalten
+[01:18:19] [Regie]: CloseUp für 3er_reihe_links übersprungen (60.0% Zufall) - Main-buffered beibehalten
+[01:18:22] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: 5er_reihe_rechts)

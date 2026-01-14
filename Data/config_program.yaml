@@ -10,7 +10,7 @@ cameras:
 decisions:
   game_end_wait: 120.0
   goal_wait: 3.5
-  timeout_wait: 20.0
+  timeout_wait: 15.0
 effects:
   2-Bar goal tracer: false
   points overlay: false
@@ -48,8 +48,11 @@ obs_mappings:
     scene: 006_OBS_Turnament_Buffered
 orientation: vertical
 regie:
+  closeup_percentage: 40.0
+  faces_percentage: 90.0
   recab_time: 2.0
 table_type: Leo
 tweaks:
-  area_detection_percentage: 70.0
-  area_detection_time: 0.5
+  area_detection_percentage: 75.0
+  area_detection_time: 0.7
+  threshold_ball_on_area: 1.0

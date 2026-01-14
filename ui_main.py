@@ -41,9 +41,6 @@ class AppUI:
 
         self.var_ball_lost_bounce = tk.DoubleVar(value=0.5)
         self.var_area_detection_percentage = tk.DoubleVar(value=70.0)
-        
-        # Spielsituationen Thresholds
-        self.var_threshold_ball_on_area = tk.DoubleVar(value=1.0)
 
         self.var_goal_wait = tk.DoubleVar(value=3.5)
         self.var_timeout_wait = tk.DoubleVar(value=20.0)
@@ -54,6 +51,7 @@ class AppUI:
         # Regie-Parameter
         self.var_closeup_percentage = tk.DoubleVar(value=60.0)
         self.var_faces_percentage = tk.DoubleVar(value=65.0)
+        self.var_faces_duration = tk.DoubleVar(value=3.0)
 
         # OBS Controller Referenz (wird später gesetzt)
         self.obs_controller = None
@@ -83,7 +81,6 @@ class AppUI:
         # Spielsituationen Detector
         # Initialisiere mit Standardwerten, werden beim Laden der Settings aktualisiert
         self.spielsituationen_detector = SpielsituationenDetector(
-            threshold_ball_on_area=1.0,
             threshold_goal_ball_lost=3.5,
             threshold_ball_lost=20.0,
             threshold_game_end=120.0
@@ -94,7 +91,8 @@ class AppUI:
         self.regie_controller = RegieController(
             obs_controller=None,  # Wird später gesetzt
             closeup_percentage=60.0,
-            faces_percentage=65.0
+            faces_percentage=65.0,
+            faces_duration=3.0
         )
         
         # Logger
@@ -210,8 +208,7 @@ class AppUI:
             ],
             "Tweaks": [
                 ("Bereichserkennung in [s]", self.var_ball_lost_bounce),
-                ("Bereich in [%] der Frames erkannt", self.var_area_detection_percentage),
-                ("Ball auf Bereich [s]", self.var_threshold_ball_on_area)
+                ("Bereich in [%] der Frames erkannt", self.var_area_detection_percentage)
             ],
             "Entscheidungen": [
                 ("Wartezeit Tor [s]", self.var_goal_wait),
@@ -221,7 +218,8 @@ class AppUI:
             "Regie": [
                 ("Recab-time [s]", self.var_recab_time),
                 ("CloseUps für 3er-Reihe [%]", self.var_closeup_percentage),
-                ("Gesichter nach Tor [%]", self.var_faces_percentage)
+                ("Gesichter nach Tor [%]", self.var_faces_percentage),
+                ("Gesichter nach Tor [s]", self.var_faces_duration)
             ]
         }
 
@@ -1109,8 +1107,6 @@ class AppUI:
                     self.var_ball_lost_bounce.set(tweaks_config["area_detection_time"])
                 if "area_detection_percentage" in tweaks_config:
                     self.var_area_detection_percentage.set(tweaks_config["area_detection_percentage"])
-                if "threshold_ball_on_area" in tweaks_config:
-                    self.var_threshold_ball_on_area.set(tweaks_config["threshold_ball_on_area"])
             
             # Lade Entscheidungen
             if "decisions" in config:
@@ -1131,6 +1127,8 @@ class AppUI:
                     self.var_closeup_percentage.set(regie_config["closeup_percentage"])
                 if "faces_percentage" in regie_config:
                     self.var_faces_percentage.set(regie_config["faces_percentage"])
+                if "faces_duration" in regie_config:
+                    self.var_faces_duration.set(regie_config["faces_duration"])
             
             # Aktualisiere FrameFilter mit neuen Werten
             if self.frame_filter:
@@ -1140,7 +1138,6 @@ class AppUI:
             # Aktualisiere SpielsituationenDetector mit neuen Werten
             if self.spielsituationen_detector:
                 self.spielsituationen_detector.update_thresholds(
-                    ball_on_area=self.var_threshold_ball_on_area.get(),
                     goal_ball_lost=self.var_goal_wait.get(),
                     ball_lost=self.var_timeout_wait.get(),
                     game_end=self.var_game_end_wait.get()
@@ -1150,7 +1147,8 @@ class AppUI:
             if self.regie_controller:
                 self.regie_controller.update_percentages(
                     closeup_percentage=self.var_closeup_percentage.get(),
-                    faces_percentage=self.var_faces_percentage.get()
+                    faces_percentage=self.var_faces_percentage.get(),
+                    faces_duration=self.var_faces_duration.get()
                 )
             
             self.logger.log("Einstellungen wurden geladen.", LogType.SYSTEM)
@@ -1173,7 +1171,6 @@ class AppUI:
                 config["tweaks"] = {}
             config["tweaks"]["area_detection_time"] = self.var_ball_lost_bounce.get()
             config["tweaks"]["area_detection_percentage"] = self.var_area_detection_percentage.get()
-            config["tweaks"]["threshold_ball_on_area"] = self.var_threshold_ball_on_area.get()
             
             # Speichere Entscheidungen
             if "decisions" not in config:
@@ -1188,6 +1185,7 @@ class AppUI:
             config["regie"]["recab_time"] = self.var_recab_time.get()
             config["regie"]["closeup_percentage"] = self.var_closeup_percentage.get()
             config["regie"]["faces_percentage"] = self.var_faces_percentage.get()
+            config["regie"]["faces_duration"] = self.var_faces_duration.get()
             
             # Speichere Config
             save_config(config)
@@ -1200,7 +1198,6 @@ class AppUI:
             # Aktualisiere SpielsituationenDetector mit neuen Werten
             if self.spielsituationen_detector:
                 self.spielsituationen_detector.update_thresholds(
-                    ball_on_area=self.var_threshold_ball_on_area.get(),
                     goal_ball_lost=self.var_goal_wait.get(),
                     ball_lost=self.var_timeout_wait.get(),
                     game_end=self.var_game_end_wait.get()
@@ -1210,7 +1207,8 @@ class AppUI:
             if self.regie_controller:
                 self.regie_controller.update_percentages(
                     closeup_percentage=self.var_closeup_percentage.get(),
-                    faces_percentage=self.var_faces_percentage.get()
+                    faces_percentage=self.var_faces_percentage.get(),
+                    faces_duration=self.var_faces_duration.get()
                 )
             
             self.logger.log("Einstellungen wurden gespeichert.", LogType.SYSTEM)
