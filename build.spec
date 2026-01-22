@@ -7,7 +7,13 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[],  # Models und Data werden NICHT in die EXE eingebunden, sondern separat neben die .exe kopiert
-    hiddenimports=[],
+    hiddenimports=[
+        'torch',
+        'torchvision',
+        'cv2',
+        'numpy',
+        'yaml'
+    ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -23,22 +29,23 @@ pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
     [],
-    name='main',
+    exclude_binaries=True,
+    name='AI-Regie',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=False,  # Kein Konsolenfenster (auf True setzen für Debugging)
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-    icon=None,
+    console=False,
+    icon='Data/Logo_AI_Regie.png',  # Icon für die EXE
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=True,
+    name='AI-Regie'
 )
