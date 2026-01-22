@@ -12,8 +12,9 @@ from service_logger import log, LogType
 
 # Import LogType aus var_log-types.py (Dateiname mit Bindestrich) - Fallback falls service_logger nicht verfügbar
 import os
+from var_constants import resource_path
 try:
-    _log_types_path = os.path.join(os.path.dirname(__file__), "var_log-types.py")
+    _log_types_path = resource_path("var_log-types.py")
     spec = importlib.util.spec_from_file_location("var_log_types", _log_types_path)
     var_log_types = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(var_log_types)

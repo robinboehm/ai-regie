@@ -13,6 +13,7 @@ from service_f2_frame_filter import FrameFilter
 from service_f3_spielsituation import SpielsituationenDetector
 from service_f4_regie import RegieController
 from service_logger import Logger, LogType, set_global_logger
+from var_constants import resource_path
 import cv2
 from PIL import Image, ImageTk
 import threading
@@ -243,9 +244,8 @@ class AppUI:
     
     def _add_model_dropdown(self, parent):
         """Fügt ein Dropdown für AI-Modell-Auswahl hinzu."""
-        # Models-Ordner finden
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        models_dir = os.path.join(base_dir, "Models")
+        # Models-Ordner finden (PyInstaller-kompatibel)
+        models_dir = resource_path("Models")
         
         # Alle .pt Dateien im Models-Ordner finden
         model_files = []
@@ -339,9 +339,8 @@ class AppUI:
         if not canvas:
             return
         
-        # Pfad zum Bild
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        image_path = os.path.join(base_dir, "Data", "Tisch68zu111.png")
+        # Pfad zum Bild (PyInstaller-kompatibel)
+        image_path = resource_path("Data/Tisch68zu111.png")
         
         if not os.path.exists(image_path):
             print(f"Warnung: Bild nicht gefunden: {image_path}")
@@ -983,8 +982,8 @@ class AppUI:
             # Bälle auf Canvas zeichnen
             # Canvas-Größe für das Homologation-Bild ermitteln
             # Das Bild wird zentriert angezeigt, daher müssen wir die Bild-Größe kennen
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-            image_path = os.path.join(base_dir, "Data", "Tisch68zu111.png")
+            # PyInstaller-kompatibler Pfad
+            image_path = resource_path("Data/Tisch68zu111.png")
             
             if os.path.exists(image_path):
                 img = Image.open(image_path)
@@ -1072,8 +1071,8 @@ class AppUI:
         if not model_name:
             return
         
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        model_path = os.path.join(base_dir, "Models", model_name)
+        # PyInstaller-kompatibler Pfad
+        model_path = resource_path(f"Models/{model_name}")
         
         if os.path.exists(model_path):
             try:
@@ -1217,9 +1216,8 @@ class AppUI:
     def save_log(self):
         """Speichert den aktuellen Log-Inhalt in die Datei Data/log.txt."""
         try:
-            # Pfad zur Log-Datei
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-            log_path = os.path.join(base_dir, "Data", "log.txt")
+            # Pfad zur Log-Datei (PyInstaller-kompatibel)
+            log_path = resource_path("Data/log.txt")
             
             # Stelle sicher, dass der Data-Ordner existiert
             data_dir = os.path.dirname(log_path)

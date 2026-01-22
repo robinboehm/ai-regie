@@ -1,106 +1,17 @@
-[00:07:20] [System]: User Interface ist gestartet. Guten Tag, wir können loslegen!
-[00:07:20] [System]: Einstellungen wurden geladen.
-[00:07:22] [System]: Autoconnect gestartet...
-[00:07:22] [OBS]: ✅ OBS-Verbindung erfolgreich hergestellt (localhost:4455)
-[00:07:22] [System]: Suche nach Kameras...
-[00:07:22] [System]: Gefunden (dshow): HD Pro Webcam C920
-[00:07:22] [System]: Gefunden (dshow): HD USB Camera
-[00:07:22] [System]: Gefunden (dshow): Logi Capture
-[00:07:22] [System]: Gefunden (dshow): OBS Virtual Camera
-[00:07:22] [System]: Gefunden (dshow): Mikrofon (HD Pro Webcam C920)
-[00:07:23] [OBS]: ✅ OBS-Websocket-Verbindung wurde wiederhergestellt.
-[00:07:23] [System]: Gefunden (opencv index): Kamera 3
-[00:07:23] [System]: 6 Kamera(s) gefunden
-[00:07:27] [System]: ✅ Kamera 3 wurde automatisch eingebunden
-[00:07:27] [Bereich]: Ball @ verteidigung_rechts
-[00:07:28] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: verteidigung_rechts)
-[00:07:28] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:07:34] [Bereich]: Ball @ verteidigung_links
-[00:07:35] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_links
-[00:07:36] [Bereich]: Ball @ 3er_reihe_rechts
-[00:07:37] [Regie]: CloseUp für 3er_reihe_rechts übersprungen (60.0% Zufall) - Main-buffered beibehalten
-[00:07:39] [Bereich]: Ball @ verteidigung_links
-[00:07:40] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_links
-[00:07:45] [Bereich]: Ball @ verteidigung_rechts
-[00:07:46] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_rechts
-[00:07:50] [Bereich]: Ball @ 3er_reihe_links
-[00:07:51] [Regie]: Szene 'Left_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_links))
-[00:07:51] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
-[00:07:52] [Bereich]: Ball @ verteidigung_rechts
-[00:07:53] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: verteidigung_rechts)
-[00:07:53] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:08:10] [Bereich]: Ball @ 3er_reihe_links
-[00:08:11] [Regie]: Szene 'Left_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_links))
-[00:08:11] [OBS]: Szene '003_OBS-Closeup-Left_Buffered' erfolgreich gesetzt
-[00:08:21] [Bereich]: Ball @ 5er_reihe_rechts
-[00:08:21] [Spielsituation]: Tor von der 3er_reihe_links
-[00:08:21] [Regie]: Szene 'Faces' wird gesetzt (Spielsituation: Tor von der 3er_reihe_links)
-[00:08:21] [OBS]: Szene '004_OBS_Faces_Buffered' erfolgreich gesetzt
-[00:08:24] [Regie]: Szene 'Main_buffered' wird gesetzt (Spielsituation: Tor von der 3er_reihe_links (nach Faces))
-[00:08:24] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:08:25] [Bereich]: Ball @ 3er_reihe_rechts
-[00:08:27] [Regie]: CloseUp für 3er_reihe_rechts übersprungen (60.0% Zufall) - Main-buffered beibehalten
-[00:08:29] [Bereich]: Ball @ verteidigung_links
-[00:08:30] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_links
-[00:08:38] [Bereich]: Ball @ verteidigung_rechts
-[00:08:39] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_rechts
-[00:08:45] [Bereich]: Ball @ 3er_reihe_links
-[00:08:46] [Regie]: CloseUp für 3er_reihe_links übersprungen (60.0% Zufall) - Main-buffered beibehalten
-[00:08:59] [Bereich]: Ball @ 5er_reihe_rechts
-[00:09:00] [Spielsituation]: Tor von der 3er_reihe_links
-[00:09:00] [Regie]: Szene 'Faces' wird gesetzt (Spielsituation: Tor von der 3er_reihe_links)
-[00:09:00] [OBS]: Szene '004_OBS_Faces_Buffered' erfolgreich gesetzt
-[00:09:02] [Bereich]: Ball @ 5er_reihe_links
-[00:09:03] [Regie]: Szene 'Main_buffered' wird gesetzt (Spielsituation: Tor von der 3er_reihe_links (nach Faces))
-[00:09:03] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:09:03] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:09:12] [Bereich]: Ball @ verteidigung_rechts
-[00:09:13] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_rechts
-[00:09:23] [Bereich]: Ball @ 5er_reihe_links
-[00:09:24] [Spielsituation]: Tor von der verteidigung_rechts
-[00:09:24] [Regie]: Szene 'Faces' wird gesetzt (Spielsituation: Tor von der verteidigung_rechts)
-[00:09:24] [OBS]: Szene '004_OBS_Faces_Buffered' erfolgreich gesetzt
-[00:09:24] [Bereich]: Ball @ 5er_reihe_rechts
-[00:09:27] [Regie]: Szene 'Main_buffered' wird gesetzt (Spielsituation: Tor von der verteidigung_rechts (nach Faces))
-[00:09:27] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:09:32] [Bereich]: Ball @ 5er_reihe_links
-[00:09:33] [Spielsituation]: Tor von der 5er_reihe_rechts
-[00:09:33] [Regie]: Szene 'Faces' wird gesetzt (Spielsituation: Tor von der 5er_reihe_rechts)
-[00:09:33] [OBS]: Szene '004_OBS_Faces_Buffered' erfolgreich gesetzt
-[00:09:36] [Regie]: Szene 'Main_buffered' wird gesetzt (Spielsituation: Tor von der 5er_reihe_rechts (nach Faces))
-[00:09:36] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:09:38] [Regie]: Keine verfügbare Szene für Bereichserkennung: 5er_reihe_links
-[00:09:43] [Bereich]: Ball @ verteidigung_rechts
-[00:09:44] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_rechts
-[00:09:56] [Bereich]: Ball @ verteidigung_links
-[00:09:56] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_links
-[00:10:02] [Bereich]: Ball @ 3er_reihe_rechts
-[00:10:03] [Regie]: CloseUp für 3er_reihe_rechts übersprungen (60.0% Zufall) - Main-buffered beibehalten
-[00:10:03] [Bereich]: Ball @ verteidigung_links
-[00:10:04] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_links
-[00:10:07] [Bereich]: Ball @ 3er_reihe_rechts
-[00:10:08] [Regie]: CloseUp für 3er_reihe_rechts übersprungen (60.0% Zufall) - Main-buffered beibehalten
-[00:10:14] [Bereich]: Ball @ verteidigung_links
-[00:10:15] [Regie]: Keine verfügbare Szene für Bereichserkennung: verteidigung_links
-[00:10:19] [Bereich]: Ball @ 3er_reihe_rechts
-[00:10:20] [Regie]: Szene 'Right_3bar' wird gesetzt ((40.0% Zufall) (Bereichserkennung: 3er_reihe_rechts))
-[00:10:20] [OBS]: Szene '002_OBS-Closeup-Right_Buffered' erfolgreich gesetzt
-[00:10:33] [Bereich]: Ball @ verteidigung_links
-[00:10:34] [Regie]: Szene 'Main_buffered' wird gesetzt (Bereichserkennung: verteidigung_links)
-[00:10:34] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:10:45] [Bereich]: Ball @ 5er_reihe_rechts
-[00:10:45] [Spielsituation]: Tor von der verteidigung_links
-[00:10:45] [Regie]: Szene 'Faces' wird gesetzt (Spielsituation: Tor von der verteidigung_links)
-[00:10:46] [OBS]: Szene '004_OBS_Faces_Buffered' erfolgreich gesetzt
-[00:10:49] [Regie]: Szene 'Main_buffered' wird gesetzt (Spielsituation: Tor von der verteidigung_links (nach Faces))
-[00:10:49] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:10:51] [Regie]: Keine verfügbare Szene für Bereichserkennung: 5er_reihe_rechts
-[00:11:00] [Bereich]: Ball @ 3er_reihe_rechts
-[00:11:00] [Regie]: CloseUp für 3er_reihe_rechts übersprungen (60.0% Zufall) - Main-buffered beibehalten
-[00:11:13] [Bereich]: Ball @ 5er_reihe_links
-[00:11:13] [Spielsituation]: Tor von der 3er_reihe_rechts
-[00:11:13] [Regie]: Szene 'Faces' wird gesetzt (Spielsituation: Tor von der 3er_reihe_rechts)
-[00:11:13] [OBS]: Szene '004_OBS_Faces_Buffered' erfolgreich gesetzt
-[00:11:16] [Regie]: Szene 'Main_buffered' wird gesetzt (Spielsituation: Tor von der 3er_reihe_rechts (nach Faces))
-[00:11:16] [OBS]: Szene '001_OBS-Main_Buffered' erfolgreich gesetzt
-[00:11:19] [Regie]: Keine verfügbare Szene für Bereichserkennung: 5er_reihe_links
+[14:54:31] [System]: User Interface ist gestartet. Guten Tag, wir können loslegen!
+[14:54:31] [System]: Einstellungen wurden geladen.
+[14:55:16] [System]: Kamerasuche gestartet…
+[14:55:16] [System]: Gefunden (dshow): HD Pro Webcam C920
+[14:55:16] [System]: Gefunden (dshow): Logi Capture
+[14:55:16] [System]: Gefunden (dshow): OBS Virtual Camera
+[14:55:16] [System]: Gefunden (dshow): Mikrofon (HD Pro Webcam C920)
+[14:55:18] [System]: Gefunden (opencv index): Kamera 0
+[14:55:18] [System]: Gefunden (opencv index): Kamera 2
+[14:55:18] [System]: Snapshot fehlgeschlagen: HD Pro Webcam C920
+[14:55:24] [System]: Kamera wird eingebunden: Kamera 2
+[14:55:24] [Bereich]: Ball @ 5er_reihe_links
+[14:55:24] [Regie]: OBS nicht verbunden - kann Szene 'Main_buffered' nicht setzen (Bereichserkennung: 5er_reihe_links)
+[14:55:24] [Regie]: OBS nicht verbunden - kann Szene 'Main_buffered' nicht setzen (Bereichserkennung: 5er_reihe_links (Fallback: Main-buffered))
+[14:55:24] [Regie]: Aktuelle Szene bleibt aktiv für Bereichserkennung: 5er_reihe_links
+[14:55:28] [OBS]: ✅ Erfolgreich mit OBS verbunden (localhost:4455). 7 Szenen gefunden.
+[14:55:28] [OBS]: ✅ OBS-Websocket-Verbindung wurde wiederhergestellt.

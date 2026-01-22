@@ -48,6 +48,11 @@ class RegieController:
         # Lock-Mechanismus für Faces-Szene
         self.scene_lock_active = False  # True wenn Szenenwechsel blockiert sind
         self.scene_lock_until = None  # Zeitpunkt bis zu dem der Lock aktiv ist
+
+        # Multiball-Regie-Block: während Sperre "Overview" erzwingen (throttled),
+        # damit es auch nach kurzer OBS-Trennung zuverlässig gesetzt wird.
+        self._multiball_last_enforce_ts = 0.0
+        self._multiball_enforce_interval = 3.0  # Sekunden
         
         # Tracking
         self.goal_scene_timer = None  # Timer für Tor-Szenen (Faces -> Main)
@@ -237,7 +242,7 @@ class RegieController:
             
             # Log vor dem Setzen (nur wenn Entscheidung neu ist)
             handler_name = self._get_handler_for_scene(scene_name)
-            log(f"Szene '{handler_name}' wird gesetzt ({reason})", LogType.REGIE)
+            log(f"Nächste Szene '{handler_name}', weil: ({reason})", LogType.REGIE)
             
             # Szene setzen
             self.obs_controller.set_current_scene(scene_name)
@@ -248,7 +253,7 @@ class RegieController:
             self.regie_state["current_regie_decision"] = regie_decision_key
             
             # Log nach erfolgreichem Setzen (nur wenn Szene tatsächlich gesetzt wurde)
-            log(f"Szene '{scene_name}' erfolgreich gesetzt", LogType.OBS)
+            log(f"Szene '{scene_name}' gesetzt", LogType.OBS)
             return True
         except Exception as e:
             handler_name = self._get_handler_for_scene(scene_name)
@@ -286,7 +291,7 @@ class RegieController:
             if self._switch_scene(scene_name, f"{reason} (Fallback: Main-buffered)"):
                 return True
         
-        log(f"Keine verfügbare Szene für {reason}", LogType.REGIE)
+        log(f"Aktuelle Szene bleibt aktiv für {reason}", LogType.REGIE)
         return False
     
     def _schedule_scene_switch(self, scene_name, delay_seconds, reason):
@@ -354,11 +359,12 @@ class RegieController:
         )
     
     def handle_multiball(self):
-        """Behandelt die Spielsituation 'Multiball'."""
+        """Behandelt Multiball: Regie ausgesetzt, Übersicht zeigen (Fallback: Main_buffered)."""
+        # Vorgabe: Während Multiball-Sperre immer "overview", sonst "Main_buffered".
         self._switch_scene_with_fallback(
             "Overview",
-            "Tournament",
-            "Spielsituation: Multiball"
+            None,
+            "Multiball > Regie ausgesetzt"
         )
     
     def handle_area_3er_reihe_links(self):
@@ -373,7 +379,7 @@ class RegieController:
                 scene_name, enabled, _ = self._get_scene_mapping("Left 3bar")
                 if scene_name and enabled:
                     # Prozentsatz in Log anzeigen
-                    self._switch_scene(scene_name, f"({self.closeup_percentage}% Zufall) (Bereichserkennung: 3er_reihe_links)")
+                    self._switch_scene(scene_name, f"({self.closeup_percentage}%)")
                 else:
                     # Fallback
                     self._switch_scene_with_fallback(
@@ -383,7 +389,7 @@ class RegieController:
                     )
             else:
                 # Log nur einmal schreiben, wenn Entscheidung gerade getroffen wurde
-                log(f"CloseUp für 3er_reihe_links übersprungen ({100 - self.closeup_percentage}% Zufall) - Main-buffered beibehalten", LogType.REGIE)
+                log(f"CloseUp für 3er_reihe_links übersprungen ({100 - self.closeup_percentage}%)", LogType.REGIE)
         # Wenn Entscheidung bereits getroffen wurde, wird nichts gemacht (verhindert redundante Aufrufe)
     
     def handle_area_3er_reihe_rechts(self):
@@ -398,7 +404,7 @@ class RegieController:
                 scene_name, enabled, _ = self._get_scene_mapping("Right 3bar")
                 if scene_name and enabled:
                     # Prozentsatz in Log anzeigen
-                    self._switch_scene(scene_name, f"({self.closeup_percentage}% Zufall) (Bereichserkennung: 3er_reihe_rechts)")
+                    self._switch_scene(scene_name, f"({self.closeup_percentage}%)")
                 else:
                     # Fallback
                     self._switch_scene_with_fallback(
@@ -408,7 +414,7 @@ class RegieController:
                     )
             else:
                 # Log nur einmal schreiben, wenn Entscheidung gerade getroffen wurde
-                log(f"CloseUp für 3er_reihe_rechts übersprungen ({100 - self.closeup_percentage}% Zufall) - Main-buffered beibehalten", LogType.REGIE)
+                log(f"CloseUp für 3er_reihe_rechts übersprungen ({100 - self.closeup_percentage}%)", LogType.REGIE)
         # Wenn Entscheidung bereits getroffen wurde, wird nichts gemacht (verhindert redundante Aufrufe)
     
     def handle_area_verteidigung_links(self):
@@ -486,7 +492,7 @@ class RegieController:
                         "Spielsituation: Tor von der 3er_reihe_links (Faces und Overview nicht verfügbar)"
                     )
         else:
-            log(f"Faces nach Tor von 3er_reihe_links übersprungen ({100 - self.faces_percentage}% Zufall) - Main-buffered beibehalten", LogType.REGIE)
+            log(f"Faces übersprungen ({100 - self.faces_percentage}%)", LogType.REGIE)
             self._switch_scene_with_fallback(
                 "Main-buffered",
                 None,
@@ -536,7 +542,7 @@ class RegieController:
                         "Spielsituation: Tor von der 3er_reihe_rechts (Faces und Overview nicht verfügbar)"
                     )
         else:
-            log(f"Faces nach Tor von 3er_reihe_rechts übersprungen ({100 - self.faces_percentage}% Zufall) - Main-buffered beibehalten", LogType.REGIE)
+            log(f"Faces übersprungen ({100 - self.faces_percentage}%)", LogType.REGIE)
             self._switch_scene_with_fallback(
                 "Main-buffered",
                 None,
@@ -586,7 +592,7 @@ class RegieController:
                         "Spielsituation: Tor von der verteidigung_links (Faces und Overview nicht verfügbar)"
                     )
         else:
-            log(f"Faces nach Tor von verteidigung_links übersprungen ({100 - self.faces_percentage}% Zufall) - Main-buffered beibehalten", LogType.REGIE)
+            log(f"Faces übersprungen({100 - self.faces_percentage}%)", LogType.REGIE)
             self._switch_scene_with_fallback(
                 "Main-buffered",
                 None,
@@ -636,7 +642,7 @@ class RegieController:
                         "Spielsituation: Tor von der verteidigung_rechts (Faces und Overview nicht verfügbar)"
                     )
         else:
-            log(f"Faces nach Tor von verteidigung_rechts übersprungen ({100 - self.faces_percentage}% Zufall) - Main-buffered beibehalten", LogType.REGIE)
+            log(f"Faces übersprungen({100 - self.faces_percentage}%)", LogType.REGIE)
             self._switch_scene_with_fallback(
                 "Main-buffered",
                 None,
@@ -686,7 +692,7 @@ class RegieController:
                         "Spielsituation: Tor von der 5er_reihe_links (Faces und Overview nicht verfügbar)"
                     )
         else:
-            log(f"Faces nach Tor von 5er_reihe_links übersprungen ({100 - self.faces_percentage}% Zufall) - Main-buffered beibehalten", LogType.REGIE)
+            log(f"Faces übersprungen({100 - self.faces_percentage}%)", LogType.REGIE)
             self._switch_scene_with_fallback(
                 "Main-buffered",
                 None,
@@ -736,7 +742,7 @@ class RegieController:
                         "Spielsituation: Tor von der 5er_reihe_rechts (Faces und Overview nicht verfügbar)"
                     )
         else:
-            log(f"Faces nach Tor von 5er_reihe_rechts übersprungen ({100 - self.faces_percentage}% Zufall) - Main-buffered beibehalten", LogType.REGIE)
+            log(f"Faces übersprungen({100 - self.faces_percentage}%)", LogType.REGIE)
             self._switch_scene_with_fallback(
                 "Main-buffered",
                 None,
@@ -799,7 +805,13 @@ class RegieController:
             spielsituation: Aktuelle Spielsituation (vom SpielsituationenDetector)
             multiball_detected: True wenn Multiball erkannt wurde
         """
+        # Multiball hat Vorrang: Locks aufheben (Notfall/Block), damit Overview gesetzt werden kann.
+        if multiball_detected and self.scene_lock_active:
+            self.scene_lock_active = False
+            self.scene_lock_until = None
+
         # LOCK-PRÜFUNG: Wenn Lock aktiv ist, blockiere alle neuen Regie-Entscheidungen
+        # (außer Multiball, siehe oben)
         if self.scene_lock_active:
             current_time = time.time()
             if self.scene_lock_until and current_time < self.scene_lock_until:
@@ -821,6 +833,23 @@ class RegieController:
             self._reset_state_for_new_situation()
             self.regie_state["last_high_level_state"] = high_level_state
         
+        # Multiball-Sperre: Regie für die Sperrdauer aussetzen und Szene erzwingen (throttled),
+        # auch wenn der logische Zustand gleich bleibt (z.B. wenn OBS kurz getrennt war).
+        if multiball_detected:
+            # State aktualisieren (wichtig, damit geplante Delays sauber invalidiert werden)
+            self.regie_state["current_ball_area"] = current_area if current_area and current_area != "ball_ist_weg" else None
+            self.regie_state["current_game_state"] = spielsituation
+            self.regie_state["last_logical_state"] = logical_state
+
+            now = time.time()
+            if now - self._multiball_last_enforce_ts >= self._multiball_enforce_interval:
+                self._multiball_last_enforce_ts = now
+                self.handle_multiball()
+
+            self.last_handled_situation = "Multiball"
+            self.last_handled_area = None
+            return
+
         # Prüfe, ob sich der logische Zustand geändert hat
         if logical_state == self.regie_state["last_logical_state"]:
             # Zustand unverändert - keine Aktion nötig
@@ -879,12 +908,7 @@ class RegieController:
             self.last_handled_area = None
             return
         
-        # 3. Multiball
-        if multiball_detected:
-            self.handle_multiball()
-            self.last_handled_situation = "Multiball"
-            self.last_handled_area = None
-            return
+        # 3. Multiball wird oben vor dem "unchanged"-Return behandelt.
         
         # 4. Tor-Situationen (hohe Priorität)
         if spielsituation and spielsituation.startswith("Tor von der"):

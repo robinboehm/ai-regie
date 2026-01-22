@@ -30,7 +30,11 @@ class FrameFilter:
             area_detection_threshold: Schwellenwert für Bereichserkennung in Prozent (Standard: 0.70 = 70%)
         """
         self.status_callback = status_callback
-        self.multiball_erkannt = False  # Globale Variable für Multiball-Status
+        # Multiball-Status = "Regie ausgesetzt" (gelatcht), nicht nur Roh-Erkennung.
+        # Sobald Multiball erkannt wird, bleibt der Status für eine feste Dauer aktiv.
+        self.multiball_erkannt = False  # True = Regie-Block aktiv
+        self.multiball_block_duration = 20.0  # Sekunden
+        self.multiball_block_until = 0.0  # Unix-Timestamp bis wann der Block gilt
         self.multiball_frame_history = []  # Liste von (timestamp, ball_count) Tupeln
         
         # Bereichserkennung
@@ -65,20 +69,27 @@ class FrameFilter:
             multiball_frames = sum(1 for _, count in self.multiball_frame_history if count > 1)
             multiball_percentage = multiball_frames / len(self.multiball_frame_history)
             
-            # Aktualisiere Status, wenn sich der Wert geändert hat
-            new_multiball_status = multiball_percentage >= 0.70
-            
+            raw_multiball_detected = multiball_percentage >= 0.70
+
+            # Sobald Multiball roh erkannt wird: Regie-Block für feste Dauer aktivieren/verlängern
+            if raw_multiball_detected:
+                self.multiball_block_until = max(
+                    self.multiball_block_until,
+                    current_time + self.multiball_block_duration
+                )
+
+            # "Aktiver Multiball-Status" = Block läuft noch
+            new_multiball_status = current_time < self.multiball_block_until
+
             if new_multiball_status != self.multiball_erkannt:
                 self.multiball_erkannt = new_multiball_status
-                
+
                 # Log-Einträge über globale log-Funktion
                 if new_multiball_status:
-                    # Mehr als ein Ball erkannt
                     log("Mehrere Bälle erkannt > Regie deaktiviert", LogType.REGIE)
                 else:
-                    # Wieder weniger als zwei Bälle
-                    log("Multiball vorbei > Regie aktiviert", LogType.REGIE)
-                
+                    log("Multiball-Block abgelaufen > Regie aktiviert", LogType.REGIE)
+
                 # Status-Callback aufrufen, falls vorhanden
                 if self.status_callback:
                     self.status_callback(new_multiball_status)

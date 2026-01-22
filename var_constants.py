@@ -4,6 +4,7 @@
 # imports
 # -------------------
 import os
+import sys
 
 # -------------------
 # Programmstart
@@ -15,10 +16,50 @@ CORNER_CLASS_ID = 1
 # -------------------
 # Config / Pfade
 # -------------------
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_PATH = os.path.join(BASE_DIR, "Data", "config_program.yaml")
-MODEL_PATH = os.path.join(BASE_DIR, "models", "FoosTracker_V003_20251118__YOLOv11__AI.pt")      # anpassen falls nötig
-FIELD_IMAGE_PATH = os.path.join(BASE_DIR, "N_data_Test", "Tisch68zu111.png")  # anpassen
+def get_base_path():
+    """
+    Liefert den Basisordner der Anwendung.
+    - Im Dev-Modus: Projektordner (wo var_constants.py liegt)
+    - Als EXE/APP: Ordner der ausführbaren Datei (wo Data/ und Models/ liegen)
+    
+    Returns:
+        Absoluter Pfad zum Basisverzeichnis
+    """
+    if getattr(sys, 'frozen', False):
+        # PyInstaller-Build: Basisverzeichnis ist das Verzeichnis der .exe/.app
+        # Data/ und Models/ liegen neben der EXE
+        return os.path.dirname(sys.executable)
+    else:
+        # Entwicklungsmodus: Basisverzeichnis ist das Projektverzeichnis
+        return os.path.dirname(os.path.abspath(__file__))
+
+def resource_path(relative_path):
+    """
+    Zentrale Funktion für Pfade, die sowohl im Entwicklungsmodus als auch
+    in PyInstaller-Builds funktioniert.
+    
+    Die Ordner "Data" und "Models" müssen sich im gleichen Verzeichnis wie die EXE befinden.
+    
+    Args:
+        relative_path: Relativer Pfad (z.B. "Data/config_program.yaml" oder "Models/model.pt")
+    
+    Returns:
+        Absoluter Pfad zur Ressource
+    """
+    base_dir = get_base_path()
+    return os.path.join(base_dir, relative_path)
+
+def get_base_dir():
+    """
+    Gibt das Basisverzeichnis zurück (Kompatibilität mit altem Code).
+    Alias für get_base_path().
+    """
+    return get_base_path()
+
+BASE_DIR = get_base_dir()
+CONFIG_PATH = resource_path("Data/config_program.yaml")
+MODEL_PATH = resource_path("Models/FoosTracker_V003_20251118__YOLOv11__AI.pt")
+FIELD_IMAGE_PATH = resource_path("Data/Tisch68zu111.png")
 
 TABLE_LENGTH = 111.0
 TABLE_WIDTH = 68.0
