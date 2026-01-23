@@ -1,4 +1,4 @@
-# constants.py:
+# var_constants.py - Konstanten
 
 # -------------------
 # imports
@@ -78,4 +78,5 @@ AREAS = {
     "5er_reihe_links": {"coords": [(0,41.5), (68,41.5), (0,53.7), (68,53.7)], "message": "o > 5 L"},
     "5er_reihe_rechts": {"coords": [(0,57.3), (68,57.3), (0,69.5), (68,69.5)], "message": "o > 5 R"},
     "ball_ist_weg": {"coords": None, "message": "o > ?"}
-}
+}  
+# var_constants.py - Ende 

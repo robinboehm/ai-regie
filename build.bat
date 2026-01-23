@@ -1,7 +1,10 @@
 @echo off
+cls
+
 echo ========================================
-echo Building main.exe with PyInstaller...
+echo Building AI-Regie.exe
 echo ========================================
+
 pyinstaller build.spec
 
 if %ERRORLEVEL% NEQ 0 (
@@ -13,23 +16,24 @@ if %ERRORLEVEL% NEQ 0 (
 
 echo.
 echo ========================================
-echo Kopiere Data und Models Ordner...
+echo Kopiere Data und Models...
 echo ========================================
+
 python post_build.py
 
 if %ERRORLEVEL% NEQ 0 (
     echo.
-    echo WARNUNG: Post-Build fehlgeschlagen!
+    echo FEHLER beim Post-Build!
     pause
     exit /b %ERRORLEVEL%
 )
 
 echo.
 echo ========================================
-echo Build abgeschlossen!
+echo BUILD ERFOLGREICH
 echo ========================================
 echo.
-echo Die main.exe befindet sich in: dist\main.exe
-echo Data- und Models-Ordner wurden neben die .exe kopiert.
+echo Ausgabe:
+echo dist\AI-Regie\
 echo.
 pause

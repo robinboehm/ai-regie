@@ -1,5 +1,4 @@
-# main.py
-
+# main.py - Entry Point
 # imports
 from ui_main import AppUI
 
@@ -10,4 +9,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-# main.py << ENDE  
+# main.py - Ende

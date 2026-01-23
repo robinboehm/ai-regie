@@ -1,4 +1,4 @@
-# var_log-types.py:
+# var_log-types.py - LogType-Enum
 
 # -------------------
 # imports
@@ -16,3 +16,4 @@ class LogType(Enum):
     REGIE = "Regie"
     OBS = "OBS"
     DEBUG = "Debug"
+# var_log-types.py - Ende 

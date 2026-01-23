@@ -1,4 +1,4 @@
-# service_f1_yolo.py
+# service_f1_yolo.py - YOLO-Worker
 # findet objekte
 # filtert redundante objekte
 # wenn vier ecken vorhanden, dann homolografie, sonst frame drop
@@ -314,3 +314,4 @@ class YOLOWorker:
                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
         
         return frame
+# service_f1_yolo.py - Ende 

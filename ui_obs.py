@@ -1,4 +1,4 @@
-# ui_obs.py:
+# ui_obs.py - OBS-Steuerungsfenster
 
 # -------------------
 # Imports
@@ -315,3 +315,4 @@ def open_obs_settings(root, app_ui=None):
     
     # Die Settings werden bereits beim Erstellen der UI-Elemente aus obs_mappings geladen
     # (siehe Zeile 91 und 101, wo mapping_data verwendet wird)
+# ui_obs.py - Ende  

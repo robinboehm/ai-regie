@@ -1,4 +1,4 @@
-# service_f2_frame_filter.py
+# service_f2_frame_filter.py - FrameFilter
 # Filtert und vergleicht Frames über mehrere Frames hinweg
 
 # -------------------
@@ -248,3 +248,4 @@ class FrameFilter:
             str: Name des aktuellen Bereichs oder None
         """
         return self.current_area
+# service_f2_frame_filter.py - Ende 

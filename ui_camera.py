@@ -1,4 +1,4 @@
-# ui_camera.py:
+# ui_camera.py - Kamera-Setup-Fenster
 
 # -------------------
 # Imports
@@ -280,3 +280,4 @@ class CameraSetupWindow(tk.Toplevel):
         self.destroy()
 
 
+# ui_camera.py - Ende 

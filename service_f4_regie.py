@@ -1,4 +1,4 @@
-# service_f4_regie.py
+# service_f4_regie.py - RegieController für OBS
 # Regie-Entscheidungen für OBS-Szenenwechsel
 
 # -------------------
@@ -952,3 +952,4 @@ class RegieController:
             # Kein Bereich oder ball_ist_weg - aber behalte letzten stabilen Bereich
             # (wird nur zurückgesetzt wenn wirklich ein neuer Bereich erkannt wird)
             self.last_handled_area = None
+# service_f4_regie.py - Ende 

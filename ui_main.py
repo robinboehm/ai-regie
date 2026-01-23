@@ -1,4 +1,4 @@
-# ui_main.py
+# ui_main.py - Hauptfenster
 
 # imports
 import tkinter as tk
@@ -1250,4 +1250,4 @@ class AppUI:
                 pass
         self.root.destroy()
 
-# ui_main.py << ENDE
+# ui_main.py - Ende 

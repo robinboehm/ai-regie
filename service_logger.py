@@ -1,4 +1,4 @@
-# service_logger.py
+# service_logger.py - Logger 
 
 # -------------------
 # Imports
@@ -97,3 +97,4 @@ def log(message: str, log_type: LogType = LogType.SYSTEM):
     logger = get_logger()
     logger.log(message, log_type)
 
+# service_logger.py - Ende 

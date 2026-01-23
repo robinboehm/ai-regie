@@ -1,4 +1,4 @@
-# service_f3_spielsituation.py
+# service_f3_spielsituation.py - SpielsituationenDetector
 # Erkennt Spielsituationen basierend auf Ballposition und Zeit
 
 # -------------------
@@ -237,3 +237,4 @@ class SpielsituationenDetector:
             str: Name der aktuellen Spielsituation oder None
         """
         return self.last_logged_situation
+# service_f3_spielsituation.py - Ende 

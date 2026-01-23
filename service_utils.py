@@ -1,4 +1,4 @@
-# service_utils.py:
+# service_utils.py - Utility-Funktionen
 
 # -------------------
 # imports
@@ -73,3 +73,4 @@ def point_in_area(x, y, area_coords):
     min_x, max_x = min(x1,x2,x3,x4), max(x1,x2,x3,x4)
     min_y, max_y = min(y1,y2,y3,y4), max(y1,y2,y3,y4)
     return (min_x <= x <= max_x) and (min_y <= y <= max_y)
+# service_utils.py - Ende 

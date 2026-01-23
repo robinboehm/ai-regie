@@ -1,4 +1,4 @@
-# service_obs_controller.py:
+# service_obs_controller.py - OBSController
 
 # -------------------
 # Imports
@@ -127,5 +127,5 @@ class OBSController:
         except Exception as e:
             # print(f"❌ Fehler beim Setzen der Szene: {e}")
             return False
-# service_obs_controller.py ENDE
+# service_obs_controller.py - Ende 
 

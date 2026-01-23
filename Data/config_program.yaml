@@ -1,4 +1,6 @@
 balls: 1 Ball
+camera:
+  last_connected: Kamera 2
 cameras:
   3 bar team1: false
   3 bar team2: false
