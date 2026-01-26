@@ -20,15 +20,18 @@ from service_utils import order_corners_for_homography, get_ball_position
 # YOLO Worker Klasse
 # -------------------
 class YOLOWorker:
-    def __init__(self, model_path=None):
+    def __init__(self, model_path=None, device=None):
         """
         Initialisiert den YOLO-Worker.
         
         Args:
             model_path: Pfad zum YOLO-Modell (.pt Datei). Wenn None, wird das Standard-Modell verwendet.
+            device: Device/Backend für Inferenz (z.B. "cpu", "cuda:0", "mps" oder torch_directml.device()).
         """
         self.model = None
         self.model_path = model_path
+        self.device = device
+        self.last_inference_error = None
         
         if model_path and os.path.exists(model_path):
             self.load_model(model_path)
@@ -43,10 +46,48 @@ class YOLOWorker:
         try:
             self.model = YOLO(model_path)
             self.model_path = model_path
+            
+            # Wenn ein Device gesetzt ist, versuche Modell auf Device zu verschieben
+            if self.device is not None:
+                try:
+                    # DirectML-Device-Objekt in String konvertieren
+                    if hasattr(self.device, 'type') and self.device.type == 'privateuseone':
+                        # Für DirectML: Device-Objekt direkt verwenden (PyTorch unterstützt es)
+                        device_for_yolo = self.device
+                    elif isinstance(self.device, str):
+                        device_for_yolo = self.device
+                    else:
+                        device_for_yolo = str(self.device)
+                    
+                    # Modell auf Device verschieben (PyTorch .to() Methode)
+                    # Das funktioniert auch mit DirectML-Device-Objekten
+                    self.model.model.to(device_for_yolo)
+                except Exception as e:
+                    print(f"Warnung: Konnte Modell nicht auf Device verschieben: {e}")
+            
             print(f"YOLO-Modell geladen: {model_path}")
         except Exception as e:
             print(f"Fehler beim Laden des YOLO-Modells: {e}")
             self.model = None
+
+    def set_device(self, device):
+        """Setzt das Device für die Inferenz."""
+        self.device = device
+        # Wenn Modell bereits geladen ist, auf neues Device verschieben
+        if self.model is not None:
+            try:
+                if device is not None:
+                    # DirectML-Device-Objekt direkt verwenden
+                    if hasattr(device, 'type') and device.type == 'privateuseone':
+                        device_for_yolo = device
+                    elif isinstance(device, str):
+                        device_for_yolo = device
+                    else:
+                        device_for_yolo = str(device)
+                    # Modell auf Device verschieben (PyTorch .to() Methode)
+                    self.model.model.to(device_for_yolo)
+            except Exception as e:
+                print(f"Warnung: Konnte Modell nicht auf Device verschieben: {e}")
     
     def cluster_objects(self, detections, image_height, threshold_percent=5.0):
         """
@@ -165,8 +206,18 @@ class YOLOWorker:
             }
         
         try:
+            self.last_inference_error = None
+
             # YOLO Inference
-            results = self.model(frame, verbose=False)
+            # Das Modell wurde bereits beim Laden auf das Device verschoben (in load_model)
+            # Daher kein device-Parameter nötig - das Modell läuft bereits auf dem richtigen Device
+            results = None
+            try:
+                # bevorzugt: predict(...) API
+                results = self.model.predict(frame, verbose=False)
+            except Exception:
+                # fallback: __call__ API
+                results = self.model(frame, verbose=False)
             
             # Detections extrahieren
             detections = []
@@ -267,6 +318,7 @@ class YOLOWorker:
             }
             
         except Exception as e:
+            self.last_inference_error = str(e)
             print(f"Fehler bei YOLO-Inference: {e}")
             return {
                 'detections': [],

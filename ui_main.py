@@ -17,6 +17,9 @@ from var_constants import resource_path
 import cv2
 from PIL import Image, ImageTk
 import threading
+import platform
+import queue
+from collections import deque
 import os
 import glob
 import subprocess
@@ -67,9 +70,26 @@ class AppUI:
         
         # AI-Modell Auswahl
         self.var_model_selection = tk.StringVar()
+
+        # Inference Mode Auswahl (CPU/GPU)
+        self.var_inference_mode = tk.StringVar(value="cpu")  # "cpu" | "gpu"
+        self._effective_inference_backend = "cpu"  # "cpu" | "cuda" | "directml" | "mps"
+        self._effective_inference_device = None  # kann str/obj sein, je nach Backend
         
         # YOLO Worker
         self.yolo_worker = None
+
+        # Inferenz-Queue / Performance-Stats
+        self._infer_queue = None
+        self._infer_thread = None
+        self._infer_running = False
+
+        self._perf_window_s = 10.0
+        self._perf_lock = threading.Lock()
+        self._processed_ts = deque()
+        self._dropped_ts = deque()
+        self._inference_ms = deque()  # (timestamp, ms)
+        self._perf_update_job = None
         
         # Frame Filter (für Multiball-Erkennung über mehrere Frames)
         # Initialisiere mit Standardwerten, werden beim Laden der Settings aktualisiert
@@ -234,6 +254,7 @@ class AppUI:
             # Spezielle Behandlung für "Hauptparameter": Dropdown für AI-Modelle hinzufügen
             if title == "Hauptparameter":
                 self._add_model_dropdown(lf)
+                self._add_inference_mode_radiobuttons(lf)
 
     def _labeled_entry(self, parent, label, var):
         f = ttk.Frame(parent)
@@ -273,6 +294,29 @@ class AppUI:
         # Initiales Modell laden
         if self.var_model_selection.get():
             self._load_yolo_model()
+
+    def _add_inference_mode_radiobuttons(self, parent):
+        """Fügt Radiobuttons für CPU/GPU-Inferenz hinzu."""
+        f = ttk.Frame(parent)
+        f.pack(fill="x", pady=(6, 3))
+
+        ttk.Label(f, text="Inference:").pack(side="left", padx=6)
+
+        ttk.Radiobutton(
+            f,
+            text="Berechnung via CPU",
+            value="cpu",
+            variable=self.var_inference_mode,
+            command=self._on_inference_mode_changed,
+        ).pack(side="left", padx=6)
+
+        ttk.Radiobutton(
+            f,
+            text="Berechnung via GPU",
+            value="gpu",
+            variable=self.var_inference_mode,
+            command=self._on_inference_mode_changed,
+        ).pack(side="left", padx=6)
 
     # -------------------------------------------------
     # Kontrollbilder
@@ -465,6 +509,24 @@ class AppUI:
         
         # Setze initiale Farbe für Multiball-Status auf grau
         self.update_multiball_status(False)
+
+        # Performance-Label (alle 10s aktualisiert, sobald Video läuft)
+        self.perf_label = ttk.Label(
+            status_frame,
+            text="0 fps kommentiert / 0 fps gedroppet/ 0 ms",
+            wraplength=220,
+            justify="left",
+        )
+        self.perf_label.pack(anchor="w", pady=(6, 0))
+
+        # Inference-Label (CPU/GPU)
+        self.inference_label = ttk.Label(
+            status_frame,
+            text="Inference via CPU",
+            wraplength=220,
+            justify="left",
+        )
+        self.inference_label.pack(anchor="w", pady=(6, 0))
     
     def _add_log_entry(self, log_entry: str, log_type: LogType):
         """
@@ -754,6 +816,11 @@ class AppUI:
         
         # Starte Update-Loop in separatem Thread
         threading.Thread(target=self._update_video_feed, daemon=True).start()
+
+        # Inferenz-Thread + Performance-Update starten
+        self._reset_perf_counters()
+        self._start_inference_pipeline()
+        self._start_perf_updates()
     
     def stop_video_feed(self):
         """Stoppt den Video-Feed."""
@@ -761,6 +828,10 @@ class AppUI:
         if self.video_capture:
             self.video_capture.release()
             self.video_capture = None
+
+        # Inferenz-Thread stoppen + Performance-Update stoppen
+        self._stop_inference_pipeline()
+        self._stop_perf_updates()
         
         # Canvas leeren
         if "Original Input" in self.canvases:
@@ -817,47 +888,28 @@ class AppUI:
                 
                 # Im Hauptthread aktualisieren
                 self.root.after(0, lambda img=imgtk: self._draw_frame(canvas, img))
-                
-                # YOLO-Verarbeitung (nur wenn Worker vorhanden)
-                if self.yolo_worker:
-                    # Y-Versatz aus Hauptparameter-Bereich holen
-                    y_offset = self.var_y_offset_homologation.get()
-                    
-                    yolo_results = self.yolo_worker.process_frame(frame, y_offset=y_offset)
-                    annotated_frame = yolo_results['annotated_frame']
-                    ball_positions_cm = yolo_results.get('ball_positions_cm', [])
-                    balls = yolo_results.get('balls', [])
-                    
-                    # Kommentiert Canvas aktualisieren (mit Bereichszeit)
-                    area_time = self.frame_filter.get_area_time()
-                    self._update_annotated_canvas(annotated_frame, canvas_width, canvas_height, area_time)
-                    
-                    # Homologation Canvas mit Bällen aktualisieren
-                    self._update_homologation_canvas(ball_positions_cm)
-                    
-                    # Multiball-Erkennung (über FrameFilter)
-                    self.frame_filter.check_multiball(len(balls))
-                    
-                    # Bereichserkennung (über FrameFilter)
-                    self.frame_filter.check_area_detection(ball_positions_cm)
-                    
-                    # Spielsituationen-Erkennung
-                    current_area = self.frame_filter.get_current_area()
-                    multiball_detected = self.frame_filter.get_multiball_status()
-                    self.spielsituationen_detector.check_situations(
-                        current_area, 
-                        ball_positions_cm, 
-                        multiball_detected
-                    )
-                    
-                    # Regie-Entscheidungen
-                    if self.hauptfunktion_toggle.get():  # Nur wenn AI-Regie aktiviert ist
-                        current_situation = self.spielsituationen_detector.get_current_situation()
-                        self.regie_controller.check_regie_decision(
-                            current_area,
-                            current_situation,
-                            multiball_detected
-                        )
+
+                # Inferenz-Queue füttern (nur wenn Worker vorhanden)
+                if self.yolo_worker and self._infer_queue is not None:
+                    try:
+                        y_offset = float(self.var_y_offset_homologation.get())
+                    except Exception:
+                        y_offset = 0.0
+
+                    item = (frame, canvas_width, canvas_height, y_offset)
+                    try:
+                        self._infer_queue.put_nowait(item)
+                    except queue.Full:
+                        # Queue ist voll -> ältesten Eintrag verwerfen (Drop)
+                        try:
+                            _ = self._infer_queue.get_nowait()
+                        except Exception:
+                            pass
+                        try:
+                            self._infer_queue.put_nowait(item)
+                        except Exception:
+                            pass
+                        self._mark_frame_dropped()
                 
                 # FPS begrenzen (ca. 30 FPS)
                 time.sleep(1/30)
@@ -870,6 +922,244 @@ class AppUI:
         if self.video_capture:
             self.video_capture.release()
             self.video_capture = None
+
+    # -------------------------------------------------
+    # Inferenz-Pipeline / Performance
+    # -------------------------------------------------
+    def _start_inference_pipeline(self):
+        if self._infer_running:
+            return
+        self._infer_queue = queue.Queue(maxsize=1)
+        self._infer_running = True
+        self._infer_thread = threading.Thread(target=self._inference_loop, daemon=True)
+        self._infer_thread.start()
+
+    def _stop_inference_pipeline(self):
+        self._infer_running = False
+        self._infer_queue = None
+        self._infer_thread = None
+
+    def _inference_loop(self):
+        while self._infer_running and self.video_running:
+            if not self._infer_queue:
+                time.sleep(0.05)
+                continue
+            try:
+                frame, canvas_width, canvas_height, y_offset = self._infer_queue.get(timeout=0.2)
+            except Exception:
+                continue
+
+            if not self.yolo_worker:
+                continue
+
+            t0 = time.perf_counter()
+            yolo_results = self.yolo_worker.process_frame(frame, y_offset=y_offset)
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+
+            # UI + Pipeline-Weiterverarbeitung im Hauptthread
+            self.root.after(
+                0,
+                lambda res=yolo_results, w=canvas_width, h=canvas_height, ms=dt_ms: self._handle_inference_result(
+                    res, w, h, ms
+                ),
+            )
+
+    def _handle_inference_result(self, yolo_results, canvas_width, canvas_height, inference_ms):
+        if not self.video_running:
+            return
+
+        annotated_frame = yolo_results.get("annotated_frame")
+        ball_positions_cm = yolo_results.get("ball_positions_cm", [])
+        balls = yolo_results.get("balls", [])
+
+        # Performance markieren
+        self._mark_frame_processed(inference_ms)
+
+        # Kommentiert Canvas aktualisieren (mit Bereichszeit)
+        area_time = self.frame_filter.get_area_time()
+        if annotated_frame is not None:
+            self._update_annotated_canvas(annotated_frame, canvas_width, canvas_height, area_time)
+
+        # Homologation Canvas mit Bällen aktualisieren
+        self._update_homologation_canvas(ball_positions_cm)
+
+        # Multiball-Erkennung (über FrameFilter)
+        self.frame_filter.check_multiball(len(balls))
+
+        # Bereichserkennung (über FrameFilter)
+        self.frame_filter.check_area_detection(ball_positions_cm)
+
+        # Spielsituationen-Erkennung
+        current_area = self.frame_filter.get_current_area()
+        multiball_detected = self.frame_filter.get_multiball_status()
+        self.spielsituationen_detector.check_situations(
+            current_area,
+            ball_positions_cm,
+            multiball_detected,
+        )
+
+        # Regie-Entscheidungen
+        if self.hauptfunktion_toggle.get():  # Nur wenn AI-Regie aktiviert ist
+            current_situation = self.spielsituationen_detector.get_current_situation()
+            self.regie_controller.check_regie_decision(
+                current_area,
+                current_situation,
+                multiball_detected,
+            )
+
+    def _mark_frame_processed(self, inference_ms: float):
+        now = time.time()
+        with self._perf_lock:
+            self._processed_ts.append(now)
+            self._inference_ms.append((now, float(inference_ms)))
+            self._trim_perf_deques_locked(now)
+
+    def _mark_frame_dropped(self):
+        now = time.time()
+        with self._perf_lock:
+            self._dropped_ts.append(now)
+            self._trim_perf_deques_locked(now)
+
+    def _trim_perf_deques_locked(self, now_ts: float):
+        cutoff = now_ts - self._perf_window_s
+        while self._processed_ts and self._processed_ts[0] < cutoff:
+            self._processed_ts.popleft()
+        while self._dropped_ts and self._dropped_ts[0] < cutoff:
+            self._dropped_ts.popleft()
+        while self._inference_ms and self._inference_ms[0][0] < cutoff:
+            self._inference_ms.popleft()
+
+    def _start_perf_updates(self):
+        if self._perf_update_job is not None:
+            return
+        self._perf_update_job = self.root.after(10000, self._update_perf_label)
+
+    def _stop_perf_updates(self):
+        if self._perf_update_job is not None:
+            try:
+                self.root.after_cancel(self._perf_update_job)
+            except Exception:
+                pass
+        self._perf_update_job = None
+
+    def _reset_perf_counters(self):
+        with self._perf_lock:
+            self._processed_ts.clear()
+            self._dropped_ts.clear()
+            self._inference_ms.clear()
+        try:
+            self.perf_label.config(text="0 fps kommentiert / 0 fps gedroppet/ 0 ms")
+        except Exception:
+            pass
+
+    def _update_perf_label(self):
+        self._perf_update_job = None
+
+        # Nur aktualisieren, wenn Video läuft (Anforderung)
+        if self.video_running and self.yolo_worker:
+            now = time.time()
+            with self._perf_lock:
+                self._trim_perf_deques_locked(now)
+                processed = len(self._processed_ts)
+                dropped = len(self._dropped_ts)
+                ms_values = [ms for _, ms in self._inference_ms]
+
+            window = self._perf_window_s if self._perf_window_s > 0 else 10.0
+            processed_fps = processed / window
+            dropped_fps = dropped / window
+            avg_ms = (sum(ms_values) / len(ms_values)) if ms_values else 0.0
+
+            self.perf_label.config(
+                text=f"{processed_fps:.1f} fps kommentiert / {dropped_fps:.1f} fps gedroppet/ {avg_ms:.1f} ms"
+            )
+
+        # reschedule
+        self._perf_update_job = self.root.after(10000, self._update_perf_label)
+
+    # -------------------------------------------------
+    # Inference Mode / Backend
+    # -------------------------------------------------
+    def _on_inference_mode_changed(self):
+        mode = self.var_inference_mode.get()
+        if mode == "gpu":
+            backend, device, reason = self._detect_best_gpu_backend()
+            if backend is None:
+                # Zurück auf CPU
+                self.var_inference_mode.set("cpu")
+                self._set_inference_backend("cpu", None, log_reason=reason)
+                return
+            self._set_inference_backend(backend, device, log_reason=reason)
+        else:
+            self._set_inference_backend("cpu", None, log_reason="CPU ausgewählt")
+
+    def _set_inference_backend(self, backend: str, device, log_reason: str = ""):
+        self._effective_inference_backend = backend
+        self._effective_inference_device = device
+
+        # Label nur CPU/GPU (wie gefordert)
+        if backend == "cpu":
+            self.inference_label.config(text="Inference via CPU")
+        else:
+            self.inference_label.config(text="Inference via GPU")
+
+        # Log (mit genauerem Backend)
+        try:
+            if backend == "cpu":
+                self.logger.log(f"Inference: CPU ({log_reason})".strip(), LogType.SYSTEM)
+            else:
+                self.logger.log(f"Inference: GPU/{backend} ({log_reason})".strip(), LogType.SYSTEM)
+        except Exception:
+            pass
+
+        # Falls Modell bereits geladen: neu laden, damit Device übernommen wird
+        if self.var_model_selection.get():
+            self._load_yolo_model()
+
+    def _detect_best_gpu_backend(self):
+        os_name = platform.system().lower()
+
+        # Torch ist (über ultralytics) meist vorhanden, aber wir behandeln es defensiv.
+        try:
+            import torch  # type: ignore
+        except Exception as e:
+            return None, None, f"torch nicht verfügbar ({e})"
+
+        # Windows: CUDA, sonst DirectML
+        if "windows" in os_name:
+            try:
+                if torch.cuda.is_available():
+                    return "cuda", "cuda:0", "Windows: CUDA verfügbar"
+            except Exception:
+                pass
+
+            # Fallback DirectML (optional)
+            try:
+                import torch_directml  # type: ignore
+
+                dml = torch_directml.device()
+                return "directml", dml, "Windows: CUDA nicht verfügbar, nutze DirectML"
+            except Exception as e:
+                return None, None, f"Windows: CUDA nicht verfügbar und DirectML nicht verfügbar ({e})"
+
+        # macOS: MPS
+        if "darwin" in os_name or "mac" in os_name:
+            try:
+                if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+                    return "mps", "mps", "macOS: MPS verfügbar"
+            except Exception:
+                pass
+            return None, None, "macOS: MPS nicht verfügbar"
+
+        # Linux: GPU nur mit NVIDIA/CUDA
+        if "linux" in os_name:
+            try:
+                if torch.cuda.is_available():
+                    return "cuda", "cuda:0", "Linux: NVIDIA/CUDA verfügbar"
+            except Exception:
+                pass
+            return None, None, "GPU auf Linux nur mit NVIDIA möglich"
+
+        return None, None, f"Unbekanntes OS ({os_name})"
     
     def _draw_frame(self, canvas, imgtk):
         """Zeichnet einen Frame im Canvas (muss im Hauptthread aufgerufen werden)."""
@@ -1076,8 +1366,37 @@ class AppUI:
         
         if os.path.exists(model_path):
             try:
-                self.yolo_worker = YOLOWorker(model_path)
+                # Device/Backend übernehmen (CPU/GPU)
+                device = self._effective_inference_device if self._effective_inference_backend != "cpu" else "cpu"
+                self.yolo_worker = YOLOWorker(model_path, device=device)
                 print(f"YOLO-Modell geladen: {model_name}")
+
+                # Backend-Selbsttest: wenn GPU gewählt, aber Inferenz scheitert -> zurück auf CPU
+                if self._effective_inference_backend != "cpu" and self.yolo_worker:
+                    try:
+                        import numpy as np
+
+                        dummy = np.zeros((64, 64, 3), dtype=np.uint8)
+                        _ = self.yolo_worker.process_frame(dummy, y_offset=0.0)
+                        if getattr(self.yolo_worker, "last_inference_error", None):
+                            err = self.yolo_worker.last_inference_error
+                            self.logger.log(
+                                f"GPU-Inferenz nicht möglich ({self._effective_inference_backend}): {err} → Fallback CPU",
+                                LogType.SYSTEM,
+                            )
+                            self.var_inference_mode.set("cpu")
+                            self._set_inference_backend("cpu", None, log_reason="Fallback nach GPU-Fehler")
+                    except Exception as e:
+                        # Wenn Selbsttest selbst scheitert: defensiv auf CPU
+                        try:
+                            self.logger.log(
+                                f"GPU-Selbsttest fehlgeschlagen ({self._effective_inference_backend}): {e} → Fallback CPU",
+                                LogType.SYSTEM,
+                            )
+                        except Exception:
+                            pass
+                        self.var_inference_mode.set("cpu")
+                        self._set_inference_backend("cpu", None, log_reason="Fallback nach Selbsttest-Fehler")
             except Exception as e:
                 print(f"Fehler beim Laden des YOLO-Modells: {e}")
                 self.yolo_worker = None
