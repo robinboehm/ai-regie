@@ -31,6 +31,16 @@ except ImportError:
     def log(msg, log_type=LogType.SYSTEM):
         print(f"[{log_type.value}]: {msg}")
 
+# Import Config-Funktionen
+try:
+    from service_utils import load_config, save_config
+except ImportError:
+    # Fallback falls service_utils nicht verfügbar
+    def load_config():
+        return {}
+    def save_config(cfg):
+        pass
+
 # -------------------
 # Programmstart
 # -------------------
@@ -264,6 +274,18 @@ class CameraSetupWindow(tk.Toplevel):
         for dev_name, src, backend in self.devices:
             if dev_name == name:
                 self.log(f"Kamera wird eingebunden: {name}")
+                
+                # Speichere Kamera-Name in Config
+                try:
+                    config = load_config()
+                    if "camera" not in config:
+                        config["camera"] = {}
+                    config["camera"]["last_connected"] = name
+                    save_config(config)
+                    self.log(f"Kamera-Name '{name}' wurde in Config gespeichert")
+                except Exception as e:
+                    self.log(f"Fehler beim Speichern des Kamera-Namens in Config: {e}")
+                
                 self.on_camera_selected(src, backend)
                 # Log-Eintrag wird bereits durch self.log() erstellt
                 return

@@ -118,7 +118,9 @@ class YOLOWorker:
     
     def _cluster_by_position(self, detections, threshold):
         """
-        Clustert Objekte basierend auf ihrer Position.
+        Clustert Objekte basierend auf ihrer Position (optimiert für Live-Performance).
+        Verwendet hybride Strategie: Bei wenigen Detections (<10) schnelle Python-Schleife,
+        bei vielen Detections vektorisierte NumPy-Operationen.
         
         Args:
             detections: Liste von Detections
@@ -130,52 +132,145 @@ class YOLOWorker:
         if not detections:
             return []
         
+        n = len(detections)
+        if n == 1:
+            return detections
+        
+        # Bei wenigen Detections: Optimierte Python-Schleife (weniger Overhead)
+        # Bei vielen Detections: Vektorisierte NumPy-Operationen
+        if n < 10:
+            return self._cluster_by_position_small(detections, threshold)
+        else:
+            return self._cluster_by_position_large(detections, threshold)
+    
+    def _cluster_by_position_small(self, detections, threshold):
+        """
+        Optimierte Clustering-Methode für wenige Detections (<10).
+        Verwendet Python-Schleifen mit vorberechneten Zentren.
+        """
         clustered = []
         used = [False] * len(detections)
+        
+        # Berechne alle Zentren einmal (vor der Schleife)
+        centers = []
+        for det in detections:
+            x1, y1, x2, y2 = det['bbox']
+            centers.append(((x1 + x2) / 2, (y1 + y2) / 2))
         
         for i, det1 in enumerate(detections):
             if used[i]:
                 continue
             
-            # Zentrum des ersten Objekts
-            x1, y1, x2, y2 = det1['bbox']
-            center1 = ((x1 + x2) / 2, (y1 + y2) / 2)
-            
-            # Cluster sammeln
+            center1 = centers[i]
             cluster = [det1]
             used[i] = True
             
-            for j, det2 in enumerate(detections[i+1:], start=i+1):
+            # Nur nachfolgende Objekte prüfen (wie ursprünglich)
+            for j in range(i + 1, len(detections)):
                 if used[j]:
                     continue
                 
-                # Zentrum des zweiten Objekts
-                x1_2, y1_2, x2_2, y2_2 = det2['bbox']
-                center2 = ((x1_2 + x2_2) / 2, (y1_2 + y2_2) / 2)
+                center2 = centers[j]
+                # Euklidische Distanz (ohne sqrt für Performance)
+                dx = center1[0] - center2[0]
+                dy = center1[1] - center2[1]
+                distance_sq = dx * dx + dy * dy
+                threshold_sq = threshold * threshold
                 
-                # Euklidische Distanz berechnen
-                distance = np.sqrt((center1[0] - center2[0])**2 + (center1[1] - center2[1])**2)
-                
-                if distance <= threshold:
-                    cluster.append(det2)
+                if distance_sq <= threshold_sq:
+                    cluster.append(detections[j])
                     used[j] = True
             
             # Durchschnittliche Position und höchste Confidence für Cluster
             if len(cluster) > 1:
-                # Durchschnittliche Bounding Box
-                avg_x1 = np.mean([d['bbox'][0] for d in cluster])
-                avg_y1 = np.mean([d['bbox'][1] for d in cluster])
-                avg_x2 = np.mean([d['bbox'][2] for d in cluster])
-                avg_y2 = np.mean([d['bbox'][3] for d in cluster])
+                # Vektorisierte Berechnung mit NumPy (auch bei kleinen Clustern effizient)
+                bboxes = np.array([d['bbox'] for d in cluster], dtype=np.float32)
+                avg_bbox = np.mean(bboxes, axis=0)
                 max_conf = max([d['confidence'] for d in cluster])
                 
                 clustered.append({
                     'class': cluster[0]['class'],
-                    'bbox': (avg_x1, avg_y1, avg_x2, avg_y2),
+                    'bbox': (float(avg_bbox[0]), float(avg_bbox[1]), 
+                            float(avg_bbox[2]), float(avg_bbox[3])),
                     'confidence': max_conf
                 })
             else:
                 clustered.append(cluster[0])
+        
+        return clustered
+    
+    def _cluster_by_position_large(self, detections, threshold):
+        """
+        Vektorisierte Clustering-Methode für viele Detections (>=10).
+        Verwendet NumPy Broadcasting für effiziente Distanzberechnung.
+        """
+        n = len(detections)
+        
+        # Vektorisierte Berechnung aller Zentren und Bounding Boxen
+        bboxes = np.array([d['bbox'] for d in detections], dtype=np.float32)  # (n, 4)
+        centers_x = (bboxes[:, 0] + bboxes[:, 2]) * 0.5  # (n,)
+        centers_y = (bboxes[:, 1] + bboxes[:, 3]) * 0.5  # (n,)
+        centers = np.column_stack([centers_x, centers_y])  # (n, 2)
+        confidences = np.array([d['confidence'] for d in detections], dtype=np.float32)  # (n,)
+        classes = np.array([d['class'] for d in detections], dtype=np.int32)  # (n,)
+        
+        # Berechne Distanzmatrix mit NumPy Broadcasting
+        # Optimiert: Verwende squared distances um sqrt zu vermeiden
+        diff = centers[:, np.newaxis, :] - centers[np.newaxis, :, :]  # (n, n, 2)
+        distances_sq = np.sum(diff ** 2, axis=2)  # (n, n) - Squared distances
+        threshold_sq = threshold * threshold
+        
+        # Threshold-Matrix: True wenn Distanz <= threshold
+        threshold_matrix = distances_sq <= threshold_sq
+        
+        # Clustering: Greedy approach (wie ursprünglich - nur j > i)
+        used = np.zeros(n, dtype=bool)
+        cluster_ids = np.full(n, -1, dtype=np.int32)
+        current_cluster_id = 0
+        
+        for i in range(n):
+            if used[i]:
+                continue
+            
+            # Finde alle Objekte j > i, die innerhalb des Thresholds liegen
+            # (nur obere Dreiecksmatrix, wie ursprünglich)
+            cluster_mask = np.zeros(n, dtype=bool)
+            cluster_mask[i] = True
+            
+            for j in range(i + 1, n):
+                if not used[j] and threshold_matrix[i, j]:
+                    cluster_mask[j] = True
+            
+            if np.any(cluster_mask):
+                cluster_ids[cluster_mask] = current_cluster_id
+                used[cluster_mask] = True
+                current_cluster_id += 1
+        
+        # Erstelle geclusterte Detections
+        clustered = []
+        for cluster_id in range(current_cluster_id):
+            cluster_mask = cluster_ids == cluster_id
+            cluster_indices = np.where(cluster_mask)[0]
+            
+            if len(cluster_indices) == 0:
+                continue
+            
+            # Durchschnittliche Bounding Box (vektorisiert)
+            cluster_bboxes = bboxes[cluster_mask]
+            avg_bbox = np.mean(cluster_bboxes, axis=0)
+            
+            # Höchste Confidence
+            max_conf = np.max(confidences[cluster_mask])
+            
+            # Klasse
+            cluster_class = classes[cluster_indices[0]]
+            
+            clustered.append({
+                'class': int(cluster_class),
+                'bbox': (float(avg_bbox[0]), float(avg_bbox[1]), 
+                        float(avg_bbox[2]), float(avg_bbox[3])),
+                'confidence': float(max_conf)
+            })
         
         return clustered
     
@@ -208,36 +303,52 @@ class YOLOWorker:
         try:
             self.last_inference_error = None
 
-            # YOLO Inference
+            # YOLO Inference (optimiert für Live-Performance)
             # Das Modell wurde bereits beim Laden auf das Device verschoben (in load_model)
             # Daher kein device-Parameter nötig - das Modell läuft bereits auf dem richtigen Device
             results = None
             try:
-                # bevorzugt: predict(...) API
-                results = self.model.predict(frame, verbose=False)
+                # Performance-Optimierungen:
+                # - verbose=False: Keine Ausgaben
+                # - imgsz=640: Standard-Bildgröße (kann angepasst werden für bessere Performance)
+                # - half=False: FP32 (FP16 nur bei GPU und wenn Modell es unterstützt)
+                results = self.model.predict(
+                    frame, 
+                    verbose=False,
+                    imgsz=640,  # Standard-Bildgröße für YOLO
+                    conf=0.25,  # Confidence-Threshold (kann angepasst werden)
+                    iou=0.45,   # IoU-Threshold für NMS
+                    max_det=100,  # Maximale Anzahl Detections (reduziert Overhead)
+                    agnostic_nms=False,
+                    retina_masks=False
+                )
             except Exception:
-                # fallback: __call__ API
+                # fallback: __call__ API (ohne Parameter)
                 results = self.model(frame, verbose=False)
             
-            # Detections extrahieren
+            # Detections extrahieren (optimiert: Batch-Transfer von GPU zu CPU)
             detections = []
             frame_height = frame.shape[0]
             frame_width = frame.shape[1]
             
             for result in results:
                 boxes = result.boxes
-                for box in boxes:
-                    # Bounding Box Koordinaten
-                    x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
-                    
-                    # Klasse und Confidence
-                    cls = int(box.cls[0].cpu().numpy())
-                    conf = float(box.conf[0].cpu().numpy())
-                    
+                if len(boxes) == 0:
+                    continue
+                
+                # Batch-Transfer: Alle Daten auf einmal von GPU zu CPU kopieren
+                # (viel effizienter als einzelne Transfers pro Detection)
+                xyxy = boxes.xyxy.cpu().numpy()  # (n, 4) - alle Bounding Boxen
+                cls = boxes.cls.cpu().numpy()  # (n,) - alle Klassen
+                conf = boxes.conf.cpu().numpy()  # (n,) - alle Confidences
+                
+                # Konvertiere zu Python-Listen (nur einmal, nicht pro Detection)
+                for i in range(len(boxes)):
                     detections.append({
-                        'class': cls,
-                        'bbox': (x1, y1, x2, y2),
-                        'confidence': conf
+                        'class': int(cls[i]),
+                        'bbox': (float(xyxy[i, 0]), float(xyxy[i, 1]), 
+                                float(xyxy[i, 2]), float(xyxy[i, 3])),
+                        'confidence': float(conf[i])
                     })
             
             # Clustering anwenden (5% der Bildhöhe)

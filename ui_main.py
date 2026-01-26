@@ -768,22 +768,33 @@ class AppUI:
         
         self.logger.log(f"{len(devices)} Kamera(s) gefunden", LogType.SYSTEM)
         
-        # Schritt 3: Nach 4 Sekunden "Kamera 3" einbinden
+        # Schritt 3: Nach 4 Sekunden die gespeicherte Kamera aus Config einbinden
         time.sleep(4)
         
-        # Suche nach "Kamera 3"
-        camera_3_found = None
+        # Lese gespeicherte Kamera aus Config
+        try:
+            config = load_config()
+            camera_name = config.get("camera", {}).get("last_connected")
+            if not camera_name:
+                self.logger.log("❌ Keine gespeicherte Kamera in Config gefunden", LogType.SYSTEM)
+                return
+        except Exception as e:
+            self.logger.log(f"❌ Fehler beim Lesen der Config: {e}", LogType.SYSTEM)
+            return
+        
+        # Suche nach der gespeicherten Kamera
+        camera_found = None
         for dev_name, src, backend in devices:
-            if dev_name == "Kamera 3":
-                camera_3_found = (src, backend)
+            if dev_name == camera_name:
+                camera_found = (src, backend)
                 break
         
-        if camera_3_found:
-            src, backend = camera_3_found
+        if camera_found:
+            src, backend = camera_found
             self.root.after(0, lambda: self.start_video_feed(src, backend))
-            self.logger.log("✅ Kamera 3 wurde automatisch eingebunden", LogType.SYSTEM)
+            self.logger.log(f"✅ {camera_name} wurde automatisch eingebunden", LogType.SYSTEM)
         else:
-            self.logger.log("❌ Kamera 3 nicht gefunden", LogType.SYSTEM)
+            self.logger.log(f"❌ Gespeicherte Kamera '{camera_name}' nicht gefunden", LogType.SYSTEM)
     
     def _opencv_index_ok(self, idx):
         """
