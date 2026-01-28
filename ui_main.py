@@ -587,6 +587,7 @@ class AppUI:
 
         buttons = [
             "Autoconnect",
+            "Stream Starten",
             "OBS-Steuerung",
             "Input Laden",
             "Save Log",
@@ -600,6 +601,8 @@ class AppUI:
                 ttk.Button(button_frame, text=b, command=self.on_exit).pack(side="left", padx=4)
             elif b == "OBS-Steuerung":
                 ttk.Button(button_frame, text=b, command=self.open_obs_ui).pack(side="left", padx=4)
+            elif b == "Stream Starten":
+                ttk.Button(button_frame, text=b, command=self.start_stream).pack(side="left", padx=4)
             elif b == "Autoconnect":
                 ttk.Button(button_frame, text=b, command=self.auto_connect_obs).pack(side="left", padx=4)
             elif b == "Input Laden":
@@ -659,6 +662,120 @@ class AppUI:
         """Öffnet das OBS-Steuerungsfenster."""
         open_obs_settings(self.root, app_ui=self)
     
+    def start_stream(self):
+        """Startet den Stream in OBS über WebSocket."""
+        try:
+            if not self.obs_controller or not self.obs_controller.connected:
+                self.logger.log("❌ Keine OBS-Verbindung vorhanden. Bitte zuerst Autoconnect verwenden.", LogType.OBS)
+                return
+            
+            if self.obs_controller.start_stream():
+                self.logger.log("✅ Stream wurde gestartet.", LogType.OBS)
+            else:
+                self.logger.log("❌ Stream konnte nicht gestartet werden.", LogType.OBS)
+        except Exception as e:
+            self.logger.log(f"❌ Fehler beim Starten des Streams: {e}", LogType.OBS)
+    
+    def _is_obs_running(self):
+        """Prüft, ob OBS Studio bereits läuft."""
+        try:
+            # Verwende tasklist, um zu prüfen, ob obs64.exe läuft
+            # Encoding explizit setzen mit Fehlerbehandlung, um UnicodeDecodeError zu vermeiden
+            result = subprocess.run(
+                ["tasklist", "/FI", "IMAGENAME eq obs64.exe"],
+                capture_output=True,
+                encoding='utf-8',
+                errors='ignore',  # Ignoriere Encoding-Fehler
+                creationflags=subprocess.CREATE_NO_WINDOW if platform.system() == "Windows" else 0
+            )
+            # Wenn obs64.exe in der Ausgabe gefunden wird, läuft OBS
+            return "obs64.exe" in result.stdout
+        except Exception:
+            # Bei Fehler annehmen, dass OBS nicht läuft
+            return False
+    
+    def start_obs_studio(self):
+        """Startet OBS Studio als externes Programm, falls es nicht bereits läuft."""
+        obs_exe_path = r"C:\Program Files\obs-studio\bin\64bit\obs64.exe"
+        obs_working_dir = r"C:\Program Files\obs-studio\bin\64bit"
+        
+        try:
+            # Prüfe, ob OBS Studio bereits läuft
+            if self._is_obs_running():
+                self.logger.log("ℹ️ OBS Studio läuft bereits.", LogType.SYSTEM)
+                return
+            
+            # Prüfe, ob die EXE-Datei existiert
+            if not os.path.exists(obs_exe_path):
+                self.logger.log(f"❌ OBS Studio nicht gefunden: {obs_exe_path}", LogType.SYSTEM)
+                return
+            
+            # Starte OBS Studio im Hintergrund
+            subprocess.Popen(
+                [obs_exe_path],
+                cwd=obs_working_dir,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL
+            )
+            self.logger.log("✅ OBS Studio wurde gestartet.", LogType.SYSTEM)
+        except Exception as e:
+            self.logger.log(f"❌ Fehler beim Starten von OBS Studio: {e}", LogType.SYSTEM)
+    
+    def _ensure_obs_running(self, max_wait_seconds=30):
+        """
+        Stellt sicher, dass OBS Studio läuft. Startet es falls nötig und wartet bis es läuft.
+        
+        Args:
+            max_wait_seconds: Maximale Wartezeit in Sekunden, bis OBS gestartet ist
+            
+        Returns:
+            True wenn OBS läuft, False wenn es nicht gestartet werden konnte
+        """
+        obs_exe_path = r"C:\Program Files\obs-studio\bin\64bit\obs64.exe"
+        obs_working_dir = r"C:\Program Files\obs-studio\bin\64bit"
+        
+        # Prüfe, ob OBS bereits läuft
+        if self._is_obs_running():
+            self.logger.log("ℹ️ OBS Studio läuft bereits.", LogType.SYSTEM)
+            return True
+        
+        # Prüfe, ob die EXE-Datei existiert
+        if not os.path.exists(obs_exe_path):
+            self.logger.log(f"❌ OBS Studio nicht gefunden: {obs_exe_path}", LogType.SYSTEM)
+            return False
+        
+        try:
+            # Starte OBS Studio im Hintergrund
+            self.logger.log("🚀 Starte OBS Studio...", LogType.SYSTEM)
+            subprocess.Popen(
+                [obs_exe_path],
+                cwd=obs_working_dir,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL
+            )
+            
+            # Warte bis OBS gestartet ist (mit Polling)
+            wait_interval = 0.5  # Prüfe alle 0.5 Sekunden
+            waited = 0.0
+            
+            while waited < max_wait_seconds:
+                time.sleep(wait_interval)
+                waited += wait_interval
+                
+                if self._is_obs_running():
+                    self.logger.log("✅ OBS Studio wurde gestartet und läuft.", LogType.SYSTEM)
+                    # Zusätzliche kurze Wartezeit, damit OBS vollständig initialisiert ist
+                    time.sleep(2)
+                    return True
+            
+            # Timeout erreicht
+            self.logger.log(f"⚠️ OBS Studio wurde gestartet, aber nach {max_wait_seconds}s nicht als laufend erkannt.", LogType.SYSTEM)
+            return False
+            
+        except Exception as e:
+            self.logger.log(f"❌ Fehler beim Starten von OBS Studio: {e}", LogType.SYSTEM)
+            return False
+    
     def open_camera_ui(self):
         """Öffnet das Kamera-Setup-Fenster."""
         def on_camera_selected(source, backend):
@@ -686,13 +803,20 @@ class AppUI:
     def auto_connect_obs(self):
         """
         Automatischer Verbindungsprozess:
-        1. Verbindung zu OBS herstellen
-        2. Kameras suchen
-        3. Nach 4 Sekunden "Kamera 3" automatisch einbinden
+        1. OBS Studio starten (falls nicht bereits läuft)
+        2. Verbindung zu OBS herstellen
+        3. Virtuelle Kamera in OBS starten
+        4. Kameras suchen
+        5. Nach 4 Sekunden gespeicherte Kamera automatisch einbinden
         """
         self.logger.log("Autoconnect gestartet...", LogType.SYSTEM)
         
-        # Schritt 1: OBS-Verbindung herstellen
+        # Schritt 1: OBS Studio starten und warten bis es läuft
+        if not self._ensure_obs_running():
+            self.logger.log("❌ Autoconnect abgebrochen: OBS Studio konnte nicht gestartet werden.", LogType.SYSTEM)
+            return
+        
+        # Schritt 2: OBS-Verbindung herstellen
         try:
             config = load_config()
             obs_config = config.get("obs", {})
@@ -727,7 +851,17 @@ class AppUI:
             self.logger.log(f"❌ OBS-Verbindungsfehler: {e}", LogType.OBS)
             return
         
-        # Schritt 2: Kameras suchen (in separatem Thread)
+        # Schritt 2.5: Virtuelle Kamera starten
+        try:
+            if self.obs_controller and self.obs_controller.connected:
+                if self.obs_controller.start_virtual_cam():
+                    self.logger.log("✅ Virtuelle Kamera wurde gestartet.", LogType.OBS)
+                else:
+                    self.logger.log("⚠️ Virtuelle Kamera konnte nicht gestartet werden.", LogType.OBS)
+        except Exception as e:
+            self.logger.log(f"⚠️ Fehler beim Starten der virtuellen Kamera: {e}", LogType.OBS)
+        
+        # Schritt 3: Kameras suchen (in separatem Thread)
         self.logger.log("Suche nach Kameras...", LogType.SYSTEM)
         threading.Thread(target=self._auto_connect_camera_search, daemon=True).start()
     

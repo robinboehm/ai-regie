@@ -127,5 +127,53 @@ class OBSController:
         except Exception as e:
             # print(f"❌ Fehler beim Setzen der Szene: {e}")
             return False
+
+    def start_virtual_cam(self):
+        """Startet die virtuelle Kamera in OBS."""
+        try:
+            if not self.connected:
+                return False
+            
+            self.ws.call(requests.StartVirtualCam())
+            return True
+        except Exception as e:
+            # print(f"❌ Fehler beim Starten der virtuellen Kamera: {e}")
+            return False
+
+    def stop_virtual_cam(self):
+        """Stoppt die virtuelle Kamera in OBS."""
+        try:
+            if not self.connected:
+                return False
+            
+            self.ws.call(requests.StopVirtualCam())
+            return True
+        except Exception as e:
+            # print(f"❌ Fehler beim Stoppen der virtuellen Kamera: {e}")
+            return False
+
+    def start_stream(self):
+        """Startet den Stream in OBS."""
+        try:
+            if not self.connected:
+                return False
+            
+            self.ws.call(requests.StartStream())
+            return True
+        except Exception as e:
+            # print(f"❌ Fehler beim Starten des Streams: {e}")
+            return False
+
+    def stop_stream(self):
+        """Stoppt den Stream in OBS."""
+        try:
+            if not self.connected:
+                return False
+            
+            self.ws.call(requests.StopStream())
+            return True
+        except Exception as e:
+            # print(f"❌ Fehler beim Stoppen des Streams: {e}")
+            return False
 # service_obs_controller.py - Ende 
 
