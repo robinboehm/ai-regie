@@ -30,12 +30,54 @@ import time
 CANVAS_BG = "#4a4a4a"
 CANVAS_HEIGHT = 374  # 312 * 1.2 = 374.4 ≈ 374 (weitere 20% höher)
 
+# -------------------------
+# Plattform-Hilfen (Windows / macOS / Linux)
+# -------------------------
+def _get_obs_paths():
+    """Liefert (exe_path, working_dir) für OBS je nach Betriebssystem."""
+    sys_name = platform.system()
+    if sys_name == "Windows":
+        exe = r"C:\Program Files\obs-studio\bin\64bit\obs64.exe"
+        cwd = r"C:\Program Files\obs-studio\bin\64bit"
+        return exe, cwd
+    if sys_name == "Darwin":  # macOS
+        # OBS.app Bundle
+        exe = "/Applications/OBS.app/Contents/MacOS/OBS"
+        if os.path.isfile(exe):
+            return exe, "/Applications/OBS.app/Contents/MacOS"
+        return "OBS", None  # Fallback: Aufruf über PATH
+    # Linux
+    for candidate in ["/usr/bin/obs", "obs"]:
+        if candidate == "obs" or os.path.isfile(candidate):
+            return candidate, None
+    return "obs", None
+
+def _get_opencv_camera_backend():
+    """OpenCV-Backend für Kamera je nach OS (für Index-basierte Suche)."""
+    if platform.system() == "Windows":
+        return cv2.CAP_DSHOW
+    if platform.system() == "Darwin":
+        return cv2.CAP_AVFOUNDATION
+    return cv2.CAP_V4L2  # Linux
+
+def _maximize_window_crossplatform(root):
+    """Fenster maximieren (Windows: zoomed, macOS: zoomed, Linux: geometry)."""
+    try:
+        if platform.system() == "Linux":
+            root.update_idletasks()
+            w, h = root.winfo_screenwidth(), root.winfo_screenheight()
+            root.geometry(f"{w}x{h}+0+0")
+        else:
+            root.state("zoomed")
+    except Exception:
+        pass
+
 # Start Programm
 class AppUI:
     def __init__(self):
         self.root = tk.Tk()
         self.root.title("OBS Game Director")
-        self.root.state("zoomed")
+        _maximize_window_crossplatform(self.root)
 
         # -------------------------
         # Default-Werte (aus Mockup)
@@ -139,6 +181,9 @@ class AppUI:
         # Starte periodische Verbindungsüberwachung
         self._last_obs_connection_state = False
         self._monitor_obs_connection()
+        
+        # Führe Autoconnect beim Programmstart aus (nach kurzer Verzögerung, damit UI vollständig geladen ist)
+        self.root.after(1000, self.auto_connect_obs)  # 1 Sekunde Delay
 
         self.root.protocol("WM_DELETE_WINDOW", self.on_exit)
 
@@ -350,7 +395,6 @@ class AppUI:
             "Original Input",
             "Kommentiert",
             "Homologation",
-            "OBS Output",
         ]
 
         for title in configs:
@@ -424,8 +468,8 @@ class AppUI:
             img_resized = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
             imgtk = ImageTk.PhotoImage(image=img_resized)
             
-            # Bild im Canvas anzeigen (mit Tag, damit es nicht gelöscht wird)
-            canvas.create_image(canvas_width // 2, canvas_height // 2, anchor="center", image=imgtk, tags="background")
+            # Bild im Canvas linksbündig anzeigen (mit Tag, damit es nicht gelöscht wird)
+            canvas.create_image(0, canvas_height // 2, anchor="w", image=imgtk, tags="background")
             canvas.imgtk = imgtk  # Referenz behalten, damit das Bild nicht gelöscht wird
             
         except Exception as e:
@@ -437,12 +481,18 @@ class AppUI:
     def _build_log_and_status(self):
         frame = ttk.Frame(self.root)
         frame.pack(fill="both", expand=True, padx=10, pady=5)
+        
+        # Konfiguriere Zeile für volle Höhe
+        frame.rowconfigure(0, weight=1)
+        # Log-Bereich soll expandieren, Status-Bereich hat fixe Breite
+        frame.columnconfigure(0, weight=1)
+        frame.columnconfigure(1, weight=0)  # Keine Expansion für Status-Bereich
 
         # -------------------------
         # Log-Bereich
         # -------------------------
         log_frame = ttk.LabelFrame(frame, text="Log", padding=5)
-        log_frame.pack(side="left", fill="both", expand=True)
+        log_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 5))
 
         # Log-Filter
         filter_bar = ttk.Frame(log_frame)
@@ -484,6 +534,22 @@ class AppUI:
                 variable=var
             ).pack(side="left", padx=4)
 
+        # Clear Log und Save Log Buttons rechts neben den Checkboxen
+        button_bar = ttk.Frame(filter_bar)
+        button_bar.pack(side="right", padx=(10, 0))
+        
+        ttk.Button(
+            button_bar,
+            text="Clear Log",
+            command=self.clear_log
+        ).pack(side="left", padx=4)
+        
+        ttk.Button(
+            button_bar,
+            text="Save Log",
+            command=self.save_log
+        ).pack(side="left", padx=4)
+
         # -------------------------
         # Log-Textfeld (FEHLTE!)
         # -------------------------
@@ -498,8 +564,10 @@ class AppUI:
         # -------------------------
         # Status-Bereich
         # -------------------------
-        status_frame = ttk.LabelFrame(frame, text="Status", padding=10, width=250)
-        status_frame.pack(side="right", fill="y")
+        # Fixe Breite für ca. 60 Zeichen (600 Pixel)
+        status_frame = ttk.LabelFrame(frame, text="Status", padding=10, width=600)
+        status_frame.grid(row=0, column=1, sticky="nsew")
+        status_frame.grid_propagate(False)  # Verhindert, dass sich die Breite ändert
 
         for status in ["OBS-Websocket-Verbindung", "Multiball > Regie ausgesetzt"]:
             self._status_light(status_frame, status)
@@ -513,8 +581,8 @@ class AppUI:
         # Performance-Label (alle 10s aktualisiert, sobald Video läuft)
         self.perf_label = ttk.Label(
             status_frame,
-            text="0 fps kommentiert / 0 fps gedroppet/ 0 ms",
-            wraplength=220,
+            text="Kommentiert: 0 fps\nIgnoriert: 0 fps\nGesamt: 0 fps\nZeit pro Frame: 0 ms",
+            wraplength=580,
             justify="left",
         )
         self.perf_label.pack(anchor="w", pady=(6, 0))
@@ -590,7 +658,6 @@ class AppUI:
             "Stream Starten",
             "OBS-Steuerung",
             "Input Laden",
-            "Save Log",
             "Load Config",
             "Save Config",
             "Exit"
@@ -611,8 +678,6 @@ class AppUI:
                 ttk.Button(button_frame, text=b, command=self.load_settings).pack(side="left", padx=4)
             elif b == "Save Config":
                 ttk.Button(button_frame, text=b, command=self.save_settings).pack(side="left", padx=4)
-            elif b == "Save Log":
-                ttk.Button(button_frame, text=b, command=self.save_log).pack(side="left", padx=4)
             else:
                 ttk.Button(button_frame, text=b).pack(side="left", padx=4)
 
@@ -677,101 +742,81 @@ class AppUI:
             self.logger.log(f"❌ Fehler beim Starten des Streams: {e}", LogType.OBS)
     
     def _is_obs_running(self):
-        """Prüft, ob OBS Studio bereits läuft."""
+        """Prüft, ob OBS Studio bereits läuft (plattformabhängig)."""
         try:
-            # Verwende tasklist, um zu prüfen, ob obs64.exe läuft
-            # Encoding explizit setzen mit Fehlerbehandlung, um UnicodeDecodeError zu vermeiden
-            result = subprocess.run(
-                ["tasklist", "/FI", "IMAGENAME eq obs64.exe"],
-                capture_output=True,
-                encoding='utf-8',
-                errors='ignore',  # Ignoriere Encoding-Fehler
-                creationflags=subprocess.CREATE_NO_WINDOW if platform.system() == "Windows" else 0
-            )
-            # Wenn obs64.exe in der Ausgabe gefunden wird, läuft OBS
-            return "obs64.exe" in result.stdout
+            creationflags = subprocess.CREATE_NO_WINDOW if platform.system() == "Windows" else 0
+            if platform.system() == "Windows":
+                result = subprocess.run(
+                    ["tasklist", "/FI", "IMAGENAME eq obs64.exe"],
+                    capture_output=True,
+                    encoding="utf-8",
+                    errors="ignore",
+                    creationflags=creationflags,
+                )
+                return "obs64.exe" in result.stdout
+            # macOS / Linux: pgrep nach OBS-Prozess
+            for proc_name in ["OBS", "obs"]:
+                r = subprocess.run(
+                    ["pgrep", "-x", proc_name],
+                    capture_output=True,
+                    creationflags=creationflags,
+                )
+                if r.returncode == 0 and r.stdout.strip():
+                    return True
+            return False
         except Exception:
-            # Bei Fehler annehmen, dass OBS nicht läuft
             return False
     
     def start_obs_studio(self):
-        """Startet OBS Studio als externes Programm, falls es nicht bereits läuft."""
-        obs_exe_path = r"C:\Program Files\obs-studio\bin\64bit\obs64.exe"
-        obs_working_dir = r"C:\Program Files\obs-studio\bin\64bit"
-        
+        """Startet OBS Studio als externes Programm (plattformabhängig)."""
+        obs_exe_path, obs_working_dir = _get_obs_paths()
         try:
-            # Prüfe, ob OBS Studio bereits läuft
             if self._is_obs_running():
                 self.logger.log("ℹ️ OBS Studio läuft bereits.", LogType.SYSTEM)
                 return
-            
-            # Prüfe, ob die EXE-Datei existiert
-            if not os.path.exists(obs_exe_path):
+            if obs_working_dir and not os.path.isfile(obs_exe_path):
                 self.logger.log(f"❌ OBS Studio nicht gefunden: {obs_exe_path}", LogType.SYSTEM)
                 return
-            
-            # Starte OBS Studio im Hintergrund
-            subprocess.Popen(
-                [obs_exe_path],
-                cwd=obs_working_dir,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL
-            )
+            kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+            if platform.system() == "Windows":
+                kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+            if obs_working_dir:
+                kwargs["cwd"] = obs_working_dir
+            subprocess.Popen([obs_exe_path], **kwargs)
             self.logger.log("✅ OBS Studio wurde gestartet.", LogType.SYSTEM)
         except Exception as e:
             self.logger.log(f"❌ Fehler beim Starten von OBS Studio: {e}", LogType.SYSTEM)
     
     def _ensure_obs_running(self, max_wait_seconds=30):
         """
-        Stellt sicher, dass OBS Studio läuft. Startet es falls nötig und wartet bis es läuft.
-        
-        Args:
-            max_wait_seconds: Maximale Wartezeit in Sekunden, bis OBS gestartet ist
-            
-        Returns:
-            True wenn OBS läuft, False wenn es nicht gestartet werden konnte
+        Stellt sicher, dass OBS Studio läuft (plattformabhängig). Startet es falls nötig.
         """
-        obs_exe_path = r"C:\Program Files\obs-studio\bin\64bit\obs64.exe"
-        obs_working_dir = r"C:\Program Files\obs-studio\bin\64bit"
-        
-        # Prüfe, ob OBS bereits läuft
+        obs_exe_path, obs_working_dir = _get_obs_paths()
         if self._is_obs_running():
             self.logger.log("ℹ️ OBS Studio läuft bereits.", LogType.SYSTEM)
             return True
-        
-        # Prüfe, ob die EXE-Datei existiert
-        if not os.path.exists(obs_exe_path):
+        if obs_working_dir and not os.path.isfile(obs_exe_path):
             self.logger.log(f"❌ OBS Studio nicht gefunden: {obs_exe_path}", LogType.SYSTEM)
             return False
-        
         try:
-            # Starte OBS Studio im Hintergrund
             self.logger.log("🚀 Starte OBS Studio...", LogType.SYSTEM)
-            subprocess.Popen(
-                [obs_exe_path],
-                cwd=obs_working_dir,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL
-            )
-            
-            # Warte bis OBS gestartet ist (mit Polling)
-            wait_interval = 0.5  # Prüfe alle 0.5 Sekunden
+            kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+            if platform.system() == "Windows":
+                kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+            if obs_working_dir:
+                kwargs["cwd"] = obs_working_dir
+            subprocess.Popen([obs_exe_path], **kwargs)
+            wait_interval = 0.5
             waited = 0.0
-            
             while waited < max_wait_seconds:
                 time.sleep(wait_interval)
                 waited += wait_interval
-                
                 if self._is_obs_running():
                     self.logger.log("✅ OBS Studio wurde gestartet und läuft.", LogType.SYSTEM)
-                    # Zusätzliche kurze Wartezeit, damit OBS vollständig initialisiert ist
                     time.sleep(2)
                     return True
-            
-            # Timeout erreicht
-            self.logger.log(f"⚠️ OBS Studio wurde gestartet, aber nach {max_wait_seconds}s nicht als laufend erkannt.", LogType.SYSTEM)
+            self.logger.log(f"⚠️ OBS Studio nach {max_wait_seconds}s nicht als laufend erkannt.", LogType.SYSTEM)
             return False
-            
         except Exception as e:
             self.logger.log(f"❌ Fehler beim Starten von OBS Studio: {e}", LogType.SYSTEM)
             return False
@@ -867,33 +912,71 @@ class AppUI:
     
     def _auto_connect_camera_search(self):
         """
-        Sucht nach Kameras und bindet nach 4 Sekunden "Kamera 3" automatisch ein.
+        Sucht nach Kameras (plattformabhängig: Windows dshow, macOS avfoundation, Linux v4l2)
+        und bindet nach 4 Sekunden die gespeicherte Kamera automatisch ein.
         """
         devices = []
-        
-        # FFmpeg DirectShow Geräte suchen
-        try:
-            cmd = ["ffmpeg", "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"]
-            out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, universal_newlines=True)
-            names = re.findall(r'"(.*?)"', out)
-            
-            for n in names:
-                if n.lower().startswith("@"):
-                    continue
-                if "microphone" in n.lower():
-                    continue
-                backend = detect_backend(n)
-                devices.append((n, f"video={n}", backend))
-                self.logger.log(f"Gefunden (dshow): {n}", LogType.SYSTEM)
-        except Exception as e:
-            self.logger.log(f"Fehler bei FFmpeg Liste: {e}", LogType.SYSTEM)
-        
-        # OpenCV Index Geräte suchen
+        sys_name = platform.system()
+        opencv_backend = _get_opencv_camera_backend()
+
+        # FFmpeg: Geräteliste je nach OS
+        if sys_name == "Windows":
+            try:
+                cmd = ["ffmpeg", "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"]
+                out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, universal_newlines=True)
+                names = re.findall(r'"(.*?)"', out)
+                for n in names:
+                    if n.lower().startswith("@"):
+                        continue
+                    if "microphone" in n.lower():
+                        continue
+                    backend = detect_backend(n)
+                    devices.append((n, f"video={n}", backend))
+                    self.logger.log(f"Gefunden (dshow): {n}", LogType.SYSTEM)
+            except Exception as e:
+                self.logger.log(f"Fehler bei FFmpeg Liste: {e}", LogType.SYSTEM)
+        elif sys_name == "Darwin":
+            try:
+                cmd = ["ffmpeg", "-hide_banner", "-list_devices", "true", "-f", "avfoundation", "-i", ""]
+                out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, universal_newlines=True)
+                in_video = False
+                for line in out.splitlines():
+                    if "AVFoundation video" in line:
+                        in_video = True
+                        continue
+                    if "AVFoundation audio" in line or "audio devices" in line.lower():
+                        in_video = False
+                        continue
+                    if not in_video:
+                        continue
+                    m = re.search(r'\[(\d+)\]\s*(.*)', line)
+                    if m:
+                        idx = int(m.group(1))
+                        label = (m.group(2) or "").strip() or f"Kamera {idx}"
+                        name = f"AVFoundation {label}"
+                        devices.append((name, idx, cv2.CAP_AVFOUNDATION))
+                        self.logger.log(f"Gefunden (avfoundation): {name}", LogType.SYSTEM)
+            except Exception as e:
+                self.logger.log(f"Fehler bei FFmpeg avfoundation: {e}", LogType.SYSTEM)
+        else:
+            # Linux: Gerätenamen optional aus v4l2; OpenCV-Indizes werden unten ergänzt
+            try:
+                cmd = ["ffmpeg", "-hide_banner", "-list_devices", "true", "-f", "v4l2", "-i", ""]
+                out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, universal_newlines=True)
+                for m in re.finditer(r'"/dev/video(\d+)"', out):
+                    dev_id = m.group(1)
+                    name = f"Video {dev_id}"
+                    devices.append((name, int(dev_id), opencv_backend))
+                    self.logger.log(f"Gefunden (v4l2): {name}", LogType.SYSTEM)
+            except Exception as e:
+                self.logger.log(f"Fehler bei FFmpeg v4l2: {e}", LogType.SYSTEM)
+
+        # OpenCV Index-Geräte (alle Plattformen)
         with SuppressStderr():
             for idx in range(6):
                 if self._opencv_index_ok(idx):
                     name = f"Kamera {idx}"
-                    devices.append((name, idx, cv2.CAP_DSHOW))
+                    devices.append((name, idx, opencv_backend))
                     self.logger.log(f"Gefunden (opencv index): {name}", LogType.SYSTEM)
         
         if not devices:
@@ -931,18 +1014,17 @@ class AppUI:
             self.logger.log(f"❌ Gespeicherte Kamera '{camera_name}' nicht gefunden", LogType.SYSTEM)
     
     def _opencv_index_ok(self, idx):
-        """
-        Prüft, ob ein OpenCV-Kamera-Index verfügbar ist.
-        """
+        """Prüft, ob ein OpenCV-Kamera-Index verfügbar ist (Backend je nach OS)."""
         try:
+            backend = _get_opencv_camera_backend()
             with SuppressStderr():
-                cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
+                cap = cv2.VideoCapture(idx, backend)
                 if not cap.isOpened():
                     return False
                 ret, _ = cap.read()
                 cap.release()
                 return ret
-        except:
+        except Exception:
             return False
 
     def start_video_feed(self, source, backend):
@@ -1193,7 +1275,7 @@ class AppUI:
             self._dropped_ts.clear()
             self._inference_ms.clear()
         try:
-            self.perf_label.config(text="0 fps kommentiert / 0 fps gedroppet/ 0 ms")
+            self.perf_label.config(text="Kommentiert: 0 fps\nIgnoriert: 0 fps\nGesamt: 0 fps\nZeit pro Frame: 0 ms")
         except Exception:
             pass
 
@@ -1212,10 +1294,11 @@ class AppUI:
             window = self._perf_window_s if self._perf_window_s > 0 else 10.0
             processed_fps = processed / window
             dropped_fps = dropped / window
+            total_fps = processed_fps + dropped_fps
             avg_ms = (sum(ms_values) / len(ms_values)) if ms_values else 0.0
 
             self.perf_label.config(
-                text=f"{processed_fps:.1f} fps kommentiert / {dropped_fps:.1f} fps gedroppet/ {avg_ms:.1f} ms"
+                text=f"Kommentiert: {processed_fps:.1f} fps\nIgnoriert: {dropped_fps:.1f} fps\nGesamt: {total_fps:.1f} fps\nZeit pro Frame: {avg_ms:.1f} ms"
             )
 
         # reschedule
@@ -1416,7 +1499,7 @@ class AppUI:
             
             # Bälle auf Canvas zeichnen
             # Canvas-Größe für das Homologation-Bild ermitteln
-            # Das Bild wird zentriert angezeigt, daher müssen wir die Bild-Größe kennen
+            # Das Bild wird linksbündig angezeigt, daher müssen wir die Bild-Größe kennen
             # PyInstaller-kompatibler Pfad
             image_path = resource_path("Data/Tisch68zu111.png")
             
@@ -1435,9 +1518,9 @@ class AppUI:
                     img_display_height = canvas_height
                     img_display_width = int(canvas_height * aspect_ratio)
                 
-                # Bild-Offset (Zentrierung)
-                img_offset_x = (canvas_width - img_display_width) // 2
-                img_offset_y = (canvas_height - img_display_height) // 2
+                # Bild-Offset (linksbündig statt zentriert)
+                img_offset_x = 0  # Linksbündig
+                img_offset_y = (canvas_height - img_display_height) // 2  # Vertikal zentriert
                 
                 # Bälle zeichnen
                 from var_constants import TABLE_WIDTH, TABLE_LENGTH
@@ -1676,6 +1759,16 @@ class AppUI:
             self.logger.log("Einstellungen wurden gespeichert.", LogType.SYSTEM)
         except Exception as e:
             self.logger.log(f"Fehler beim Speichern der Einstellungen: {e}", LogType.SYSTEM)
+    
+    def clear_log(self):
+        """Löscht den kompletten Inhalt des Log-Textfelds."""
+        try:
+            self.log_text.config(state="normal")
+            self.log_text.delete("1.0", "end")
+            self.log_text.config(state="disabled")
+            self.logger.log("Log wurde geleert.", LogType.SYSTEM)
+        except Exception as e:
+            self.logger.log(f"Fehler beim Leeren des Logs: {e}", LogType.SYSTEM)
     
     def save_log(self):
         """Speichert den aktuellen Log-Inhalt in die Datei Data/log.txt."""

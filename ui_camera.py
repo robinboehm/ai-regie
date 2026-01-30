@@ -12,6 +12,7 @@ import cv2
 from PIL import Image, ImageTk
 import importlib.util
 import os
+import platform
 import warnings
 import contextlib
 
@@ -70,12 +71,18 @@ def SuppressStderr():
     except:
         yield
 
-def detect_backend(name: str):
-    name = name.lower()
-    virtual = ["obs", "virtual", "logi", "snap", "capture"]
-    if any(v in name for v in virtual):
-        return cv2.CAP_MSMF
-    return cv2.CAP_DSHOW
+def detect_backend(name_or_index):
+    """OpenCV-Backend je nach OS und Gerätename/Index (plattformabhängig)."""
+    sys_name = platform.system()
+    if sys_name == "Windows":
+        name = (str(name_or_index)).lower()
+        virtual = ["obs", "virtual", "logi", "snap", "capture"]
+        if any(v in name for v in virtual):
+            return cv2.CAP_MSMF
+        return cv2.CAP_DSHOW
+    if sys_name == "Darwin":
+        return cv2.CAP_AVFOUNDATION
+    return cv2.CAP_V4L2  # Linux
 
 
 class CameraSetupWindow(tk.Toplevel):
@@ -144,31 +151,41 @@ class CameraSetupWindow(tk.Toplevel):
 
     def _search_worker(self):
         devices = []
+        sys_name = platform.system()
+        backend = cv2.CAP_DSHOW if sys_name == "Windows" else (
+            cv2.CAP_AVFOUNDATION if sys_name == "Darwin" else cv2.CAP_V4L2
+        )
 
-        # FFmpeg DirectShow
-        for name in self._get_dshow_devices():
-            backend = detect_backend(name)
-            devices.append((name, f"video={name}", backend))
+        # FFmpeg: Geräteliste je nach OS
+        if sys_name == "Windows":
+            for name in self._get_dshow_devices():
+                be = detect_backend(name)
+                devices.append((name, f"video={name}", be))
+        elif sys_name == "Darwin":
+            for name, idx, be in self._get_avfoundation_devices():
+                devices.append((name, idx, be))
+        else:
+            for name, idx, be in self._get_v4l2_devices():
+                devices.append((name, idx, be))
 
-        # OpenCV Index - mit stderr-Unterdrückung
+        # OpenCV Index (alle Plattformen)
         with SuppressStderr():
             for idx in range(6):
                 if self._opencv_index_ok(idx):
                     name = f"Kamera {idx}"
-                    devices.append((name, idx, cv2.CAP_DSHOW))
+                    devices.append((name, idx, backend))
                     self.log(f"Gefunden (opencv index): Kamera {idx}")
 
         self.after(0, lambda: self._devices_ready(devices))
 
 
     def _get_dshow_devices(self):
+        """Nur Windows: DirectShow-Geräte via FFmpeg."""
         try:
             cmd = ["ffmpeg", "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"]
             out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, universal_newlines=True)
-
             names = re.findall(r'"(.*?)"', out)
             devices = []
-
             for n in names:
                 if n.lower().startswith("@"):
                     continue
@@ -176,23 +193,53 @@ class CameraSetupWindow(tk.Toplevel):
                     continue
                 devices.append(n)
                 self.log(f"Gefunden (dshow): {n}")
-
             return devices
-
         except Exception as e:
             self.log(f"Fehler bei FFmpeg Liste: {e}")
             return []
 
+    def _get_avfoundation_devices(self):
+        """macOS: AVFoundation-Geräte via FFmpeg. Yield (name, index, backend)."""
+        try:
+            cmd = ["ffmpeg", "-hide_banner", "-list_devices", "true", "-f", "avfoundation", "-i", ""]
+            out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, universal_newlines=True)
+            for line in out.splitlines():
+                if "AVFoundation video" in line or ("AVFoundation" in line and "video" in line.lower()):
+                    m = re.search(r'\[(\d+)\]', line)
+                    if m:
+                        idx = int(m.group(1))
+                        name = f"AVFoundation Kamera {idx}"
+                        self.log(f"Gefunden (avfoundation): {name}")
+                        yield name, idx, cv2.CAP_AVFOUNDATION
+        except Exception as e:
+            self.log(f"Fehler bei FFmpeg avfoundation: {e}")
+
+    def _get_v4l2_devices(self):
+        """Linux: v4l2-Geräte via FFmpeg. Yield (name, index, backend)."""
+        try:
+            cmd = ["ffmpeg", "-hide_banner", "-list_devices", "true", "-f", "v4l2", "-i", ""]
+            out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, universal_newlines=True)
+            for m in re.finditer(r'"/dev/video(\d+)"', out):
+                dev_id = int(m.group(1))
+                name = f"Video {dev_id}"
+                self.log(f"Gefunden (v4l2): {name}")
+                yield name, dev_id, cv2.CAP_V4L2
+        except Exception as e:
+            self.log(f"Fehler bei FFmpeg v4l2: {e}")
 
     def _opencv_index_ok(self, idx):
+        """Prüft OpenCV-Kamera-Index (Backend je nach OS)."""
+        backend = cv2.CAP_DSHOW if platform.system() == "Windows" else (
+            cv2.CAP_AVFOUNDATION if platform.system() == "Darwin" else cv2.CAP_V4L2
+        )
         try:
-            cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
+            cap = cv2.VideoCapture(idx, backend)
             if not cap.isOpened():
                 return False
             ret, _ = cap.read()
             cap.release()
             return ret
-        except:
+        except Exception:
             return False
 
 

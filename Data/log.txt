@@ -1,25 +1,4 @@
-[14:22:47] [System]: User Interface ist gestartet. Guten Tag, wir können loslegen!
-[14:22:47] [System]: Einstellungen wurden geladen.
-[14:23:00] [OBS]: ✅ Erfolgreich mit OBS verbunden (localhost:4455). 7 Szenen gefunden.
-[14:23:02] [OBS]: ✅ OBS-Websocket-Verbindung wurde wiederhergestellt.
-[14:23:03] [System]: Kamerasuche gestartet…
-[14:23:03] [System]: Gefunden (dshow): HD Pro Webcam C920
-[14:23:03] [System]: Gefunden (dshow): Logi Capture
-[14:23:03] [System]: Gefunden (dshow): OBS Virtual Camera
-[14:23:03] [System]: Gefunden (dshow): Mikrofon (HD Pro Webcam C920)
-[14:23:04] [System]: Gefunden (opencv index): Kamera 2
-[14:23:04] [System]: Snapshot fehlgeschlagen: HD Pro Webcam C920
-[14:23:08] [System]: Kamera wird eingebunden: Kamera 2
-[14:23:07] [Bereich]: Ball @ 5er_reihe_rechts
-[14:23:08] [Regie]: Nächste Szene 'Main_buffered', weil: (Bereichserkennung: 5er_reihe_rechts)
-[14:23:08] [OBS]: Szene '001_OBS-Main_Buffered' gesetzt
-[14:23:10] [Bereich]: Ball @ 3er_reihe_rechts
-[14:23:11] [Regie]: CloseUp für 3er_reihe_rechts übersprungen (60.0%)
-[14:23:11] [System]: Inference: GPU/directml (Windows: CUDA nicht verfügbar, nutze DirectML)
-[14:23:11] [System]: GPU-Inferenz nicht möglich (directml): Cannot set version_counter for inference tensor → Fallback CPU
-[14:23:11] [System]: Inference: CPU (Fallback nach GPU-Fehler)
-[14:23:12] [System]: Inference: GPU/directml (Windows: CUDA nicht verfügbar, nutze DirectML)
-[14:23:12] [System]: GPU-Inferenz nicht möglich (directml): Cannot set version_counter for inference tensor → Fallback CPU
-[14:23:12] [System]: Inference: CPU (Fallback nach GPU-Fehler)
-[14:23:20] [Bereich]: Ball @ verteidigung_links
-[14:23:21] [Regie]: Aktuelle Szene bleibt aktiv für Bereichserkennung: verteidigung_links
+[23:30:39] [System]: Log wurde geleert.
+[23:30:45] [Bereich]: Ball @ verteidigung_rechts
+[23:30:46] [Regie]: Nächste Szene 'Main_buffered', weil: (Bereichserkennung: verteidigung_rechts)
+[23:30:46] [OBS]: Szene '001_OBS-Main_Buffered' gesetzt
