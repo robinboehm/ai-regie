@@ -1,6 +1,6 @@
 balls: 1 Ball
 camera:
-  last_connected: Kamera 2
+  last_connected: Kamera 3
 cameras:
   3 bar team1: false
   3 bar team2: false
@@ -21,6 +21,8 @@ effects:
   recaps on main: false
 main:
   obs_delay: 5.0
+  obs_delay_source: ManyCam_Buffer
+  obs_delay_filter: delay-by-ai-regie
   y_offset_homologation: 10.0
 obs:
   host: localhost

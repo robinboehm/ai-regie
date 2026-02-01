@@ -83,6 +83,8 @@ class AppUI:
         # Default-Werte (aus Mockup)
         # -------------------------
         self.var_obs_delay = tk.DoubleVar(value=5.0)
+        self.var_obs_delay_source = tk.StringVar(value="ManyCam_Buffer")
+        self.var_obs_delay_filter = tk.StringVar(value="delay-by-ai-regie")
         self.var_y_offset_homologation = tk.DoubleVar(value=10.0)
 
         self.var_ball_lost_bounce = tk.DoubleVar(value=0.5)
@@ -132,6 +134,9 @@ class AppUI:
         self._dropped_ts = deque()
         self._inference_ms = deque()  # (timestamp, ms)
         self._perf_update_job = None
+
+        # Debounce-Job: OBS Render-Delay bei Änderung an OBS senden
+        self._obs_delay_apply_job = None
         
         # Frame Filter (für Multiball-Erkennung über mehrere Frames)
         # Initialisiere mit Standardwerten, werden beim Laden der Settings aktualisiert
@@ -270,6 +275,8 @@ class AppUI:
         sections = {
             "Hauptparameter": [
                 ("Main OBS Buffer / Delay [s]", self.var_obs_delay),
+                ("OBS-Delay Quelle (Input-Name)", self.var_obs_delay_source, 28),
+                ("OBS-Delay Filter (Name in OBS)", self.var_obs_delay_filter, 35),
                 ("Y-Versatz Homolographie [cm]", self.var_y_offset_homologation)
             ],
             "Tweaks": [
@@ -293,19 +300,26 @@ class AppUI:
             lf = ttk.LabelFrame(frame, text=title, padding=8)
             lf.pack(side="left", fill="y", padx=8)
 
-            for label, var in entries:
-                self._labeled_entry(lf, label, var)
+            for entry in entries:
+                if len(entry) == 2:
+                    label, var = entry
+                    width = 8
+                else:
+                    label, var, width = entry
+                self._labeled_entry(lf, label, var, width=width)
             
             # Spezielle Behandlung für "Hauptparameter": Dropdown für AI-Modelle hinzufügen
             if title == "Hauptparameter":
                 self._add_model_dropdown(lf)
                 self._add_inference_mode_radiobuttons(lf)
+                # Bei Änderung des OBS-Delays (Sekunden) Wert an OBS senden (mit Debounce)
+                self.var_obs_delay.trace_add("write", self._on_obs_delay_changed)
 
-    def _labeled_entry(self, parent, label, var):
+    def _labeled_entry(self, parent, label, var, width=8):
         f = ttk.Frame(parent)
         f.pack(fill="x", pady=3)
 
-        ttk.Entry(f, width=8, textvariable=var).pack(side="left")
+        ttk.Entry(f, width=width, textvariable=var).pack(side="left")
         ttk.Label(f, text=label).pack(side="left", padx=6)
     
     def _add_model_dropdown(self, parent):
@@ -697,6 +711,45 @@ class AppUI:
         if self.regie_controller:
             self.regie_controller.set_obs_controller(obs_controller)
 
+    def _on_obs_delay_changed(self, *args):
+        """Debounce: OBS Render-Delay erst nach kurzer Pause (500 ms) an OBS senden."""
+        if self._obs_delay_apply_job is not None:
+            try:
+                self.root.after_cancel(self._obs_delay_apply_job)
+            except Exception:
+                pass
+        self._obs_delay_apply_job = self.root.after(500, self._apply_obs_delay_to_obs)
+
+    def _apply_obs_delay_to_obs(self):
+        """Liest den Delay-Wert (Sekunden) sowie Quelle und Filter aus der UI und setzt den OBS Render-Delay-Filter."""
+        self._obs_delay_apply_job = None
+        if not self.obs_controller or not self.obs_controller.connected:
+            return
+        try:
+            delay_s = float(self.var_obs_delay.get())
+        except (ValueError, tk.TclError):
+            return
+        if delay_s < 0:
+            return
+        source_name = (self.var_obs_delay_source.get() or "").strip()
+        filter_name = (self.var_obs_delay_filter.get() or "").strip()
+        if not source_name or not filter_name:
+            return
+        if self.obs_controller.set_render_delay_seconds(
+            delay_s,
+            input_name=source_name,
+            filter_name=filter_name,
+        ):
+            self.logger.log(
+                f"OBS Render-Delay auf {delay_s} s gesetzt (Quelle: {source_name}, Filter: {filter_name}).",
+                LogType.OBS,
+            )
+        else:
+            self.logger.log(
+                f"OBS Render-Delay konnte nicht gesetzt werden (Quelle: {source_name}, Filter: {filter_name} – prüfen oder OBS-Verbindung).",
+                LogType.OBS,
+            )
+
     def update_obs_status(self, is_connected):
         """Aktualisiert die Farbe des OBS-Status-Lichts basierend auf dem Verbindungsstatus."""
         status_key = "OBS-Websocket-Verbindung"
@@ -886,6 +939,8 @@ class AppUI:
             
             if self.obs_controller.connected:
                 self.logger.log(f"✅ OBS-Verbindung erfolgreich hergestellt ({host}:{port})", LogType.OBS)
+                # Aktuellen OBS-Delay (aus UI) in OBS übernehmen
+                self._apply_obs_delay_to_obs()
             else:
                 self.logger.log("❌ OBS-Verbindung fehlgeschlagen", LogType.OBS)
                 return
@@ -1642,6 +1697,10 @@ class AppUI:
                 main_config = config["main"]
                 if "obs_delay" in main_config:
                     self.var_obs_delay.set(main_config["obs_delay"])
+                if "obs_delay_source" in main_config:
+                    self.var_obs_delay_source.set(str(main_config["obs_delay_source"]))
+                if "obs_delay_filter" in main_config:
+                    self.var_obs_delay_filter.set(str(main_config["obs_delay_filter"]))
                 if "y_offset_homologation" in main_config:
                     self.var_y_offset_homologation.set(main_config["y_offset_homologation"])
             
@@ -1697,6 +1756,8 @@ class AppUI:
                 )
             
             self.logger.log("Einstellungen wurden geladen.", LogType.SYSTEM)
+            # OBS Render-Delay mit geladenem Wert abgleichen (wenn verbunden)
+            self._apply_obs_delay_to_obs()
         except Exception as e:
             self.logger.log(f"Fehler beim Laden der Einstellungen: {e}", LogType.SYSTEM)
     
@@ -1709,6 +1770,8 @@ class AppUI:
             if "main" not in config:
                 config["main"] = {}
             config["main"]["obs_delay"] = self.var_obs_delay.get()
+            config["main"]["obs_delay_source"] = self.var_obs_delay_source.get().strip() or "ManyCam_Buffer"
+            config["main"]["obs_delay_filter"] = self.var_obs_delay_filter.get().strip() or "delay-by-ai-regie"
             config["main"]["y_offset_homologation"] = self.var_y_offset_homologation.get()
             
             # Speichere Tweaks

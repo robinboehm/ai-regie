@@ -175,5 +175,67 @@ class OBSController:
         except Exception as e:
             # print(f"❌ Fehler beim Stoppen des Streams: {e}")
             return False
+
+    def get_source_filter_settings(self, source_name: str, filter_name: str):
+        """
+        Liest die aktuellen Einstellungen eines Quellen-Filters aus OBS.
+        Rückgabe: dict mit filterSettings oder None bei Fehler.
+        Nützlich um den exakten Parameternamen (z. B. delay_ms) zu ermitteln.
+        """
+        if not self.connected:
+            return None
+        try:
+            resp = self.ws.call(
+                requests.GetSourceFilter(
+                    sourceName=source_name,
+                    filterName=filter_name,
+                )
+            )
+            if resp and hasattr(resp, "filterSettings"):
+                return getattr(resp, "filterSettings") or {}
+            return {}
+        except Exception:
+            return None
+
+    def set_render_delay_seconds(
+        self,
+        delay_seconds: float,
+        input_name: str = "ManyCam_Buffer",
+        filter_name: str = "delay-by-ai-regie",
+    ) -> bool:
+        """
+        Setzt den Filter „Videoverzögerung (Asynchron)“ auf die angegebene Verzögerung in Sekunden.
+        Verwendet sourceName (OBS-API: Filter hängen an einer „Source“).
+        Parametername: zuerst wird aus OBS gelesen, welcher Key verwendet wird (delay_ms oder delay),
+        sonst Fallback auf delay_ms.
+        """
+        if not self.connected:
+            return False
+        try:
+            delay_ms = int(round(delay_seconds * 1000.0))
+            if delay_ms < 0:
+                delay_ms = 0
+
+            # Parametername ermitteln: OBS liefert oft den echten Key in GetSourceFilter
+            current = self.get_source_filter_settings(input_name, filter_name)
+            delay_key = "delay_ms"
+            if isinstance(current, dict):
+                if "delay_ms" in current:
+                    delay_key = "delay_ms"
+                elif "delay" in current:
+                    delay_key = "delay"
+
+            filter_settings = {delay_key: delay_ms}
+            self.ws.call(
+                requests.SetSourceFilterSettings(
+                    sourceName=input_name,
+                    filterName=filter_name,
+                    filterSettings=filter_settings,
+                    overlay=True,
+                )
+            )
+            return True
+        except Exception:
+            return False
 # service_obs_controller.py - Ende 
 
