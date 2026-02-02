@@ -902,7 +902,7 @@ class AppUI:
         """
         Automatischer Verbindungsprozess:
         1. OBS Studio starten (falls nicht bereits läuft)
-        2. Verbindung zu OBS herstellen
+        2. Verbindung zu OBS herstellen (mit Retry-Logik)
         3. Virtuelle Kamera in OBS starten
         4. Kameras suchen
         5. Nach 4 Sekunden gespeicherte Kamera automatisch einbinden
@@ -914,7 +914,7 @@ class AppUI:
             self.logger.log("❌ Autoconnect abgebrochen: OBS Studio konnte nicht gestartet werden.", LogType.SYSTEM)
             return
         
-        # Schritt 2: OBS-Verbindung herstellen
+        # Schritt 2: OBS-Verbindung herstellen (mit Retry-Logik)
         try:
             config = load_config()
             obs_config = config.get("obs", {})
@@ -929,20 +929,36 @@ class AppUI:
                 except:
                     pass
             
-            # Neue Verbindung herstellen
-            self.obs_controller = OBSController(host, port, password)
-            self.set_obs_controller(self.obs_controller)
+            # Retry-Logik: Mehrere Versuche mit Wartezeit zwischen den Versuchen
+            max_retries = 5
+            retry_delay = 2.0  # Sekunden zwischen Versuchen
+            connected = False
             
-            # Regie-Controller aktualisieren
-            if self.regie_controller:
-                self.regie_controller.set_obs_controller(self.obs_controller)
+            for attempt in range(1, max_retries + 1):
+                self.logger.log(f"OBS-Verbindungsversuch {attempt}/{max_retries}...", LogType.OBS)
+                
+                # Neue Verbindung herstellen
+                self.obs_controller = OBSController(host, port, password)
+                self.set_obs_controller(self.obs_controller)
+                
+                # Regie-Controller aktualisieren
+                if self.regie_controller:
+                    self.regie_controller.set_obs_controller(self.obs_controller)
+                
+                if self.obs_controller.connected:
+                    self.logger.log(f"✅ OBS-Verbindung erfolgreich hergestellt ({host}:{port})", LogType.OBS)
+                    # Aktuellen OBS-Delay (aus UI) in OBS übernehmen
+                    self._apply_obs_delay_to_obs()
+                    connected = True
+                    break
+                else:
+                    if attempt < max_retries:
+                        self.logger.log(f"⏳ Warte {retry_delay}s bevor nächster Verbindungsversuch...", LogType.OBS)
+                        time.sleep(retry_delay)
+                    else:
+                        self.logger.log("❌ OBS-Verbindung fehlgeschlagen nach allen Versuchen", LogType.OBS)
             
-            if self.obs_controller.connected:
-                self.logger.log(f"✅ OBS-Verbindung erfolgreich hergestellt ({host}:{port})", LogType.OBS)
-                # Aktuellen OBS-Delay (aus UI) in OBS übernehmen
-                self._apply_obs_delay_to_obs()
-            else:
-                self.logger.log("❌ OBS-Verbindung fehlgeschlagen", LogType.OBS)
+            if not connected:
                 return
             
         except Exception as e:
