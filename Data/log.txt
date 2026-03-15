@@ -1,4 +1,0 @@
-[23:30:39] [System]: Log wurde geleert.
-[23:30:45] [Bereich]: Ball @ verteidigung_rechts
-[23:30:46] [Regie]: Nächste Szene 'Main_buffered', weil: (Bereichserkennung: verteidigung_rechts)
-[23:30:46] [OBS]: Szene '001_OBS-Main_Buffered' gesetzt
